@@ -16,6 +16,13 @@ const CHICKEN_ORDER = [
   "Gavran Whole Carcass",
 ];
 
+// Masala & Spice Mixes sequence
+const MASALA_ORDER = [
+  "Mutton Masala",
+  "Chicken Masala",
+  "Biryani Masala",
+];
+
 export const PRODUCT_DISPLAY_ORDER = [
   // Mutton: Sr.No from the client's price sheet. Extra spellings of the same
   // item share its slot. Items not yet in the catalogue slot in once added.
@@ -62,6 +69,7 @@ export const PRODUCT_DISPLAY_ORDER = [
   "Premium Goat Curry Cut (Long Shoulder, Boneless & Goat Shank)",
   "Premium Goat Shoulder Curry Cut",
   ...CHICKEN_ORDER,
+  ...MASALA_ORDER,
 ];
 
 // Pune outlet(s) only: Sr.No from the Pune price sheet (sequence only).
@@ -126,7 +134,7 @@ const buildOrderIndex = (names) =>
   new Map(names.map((name, index) => [normalizeName(name), index]));
 
 const ORDER_INDEX = buildOrderIndex(PRODUCT_DISPLAY_ORDER);
-const PUNE_ORDER_INDEX = buildOrderIndex([...PUNE_MUTTON_ORDER, ...CHICKEN_ORDER]);
+const PUNE_ORDER_INDEX = buildOrderIndex([...PUNE_MUTTON_ORDER, ...CHICKEN_ORDER, ...MASALA_ORDER]);
 
 const sellerIdOf = (product) =>
   String(product?.sellerId?._id || product?.sellerId || "");

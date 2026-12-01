@@ -45,6 +45,7 @@ import OfferSections from "../components/home/OfferSections";
 import HotDealsSection from "../components/home/HotDealsSection";
 import TopPicksSection from "../components/home/TopPicksSection";
 import EggsSection from "../components/home/EggsSection";
+import MasalaSection from "../components/home/MasalaSection";
 import TrendingCategoriesSection from "../components/home/TrendingCategoriesSection";
 import TrustFeaturesBanner from "../components/home/TrustFeaturesBanner";
 import MobileHeroBanner from "../components/home/MobileHeroBanner";
@@ -549,6 +550,9 @@ const Home = () => {
 
                   {/* 2b. 🥚 Fresh Eggs */}
                   <EggsSection categories={categories} />
+
+                  {/* 2c. 🌶️ Masala & Spice Mixes */}
+                  <MasalaSection categories={categories} />
 
                   {/* 3. 📈 Trending Now */}
                   <TrendingCategoriesSection categories={categories} />

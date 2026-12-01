@@ -17,6 +17,7 @@ import { toast } from "sonner";
 import HotDealsSection from "./HotDealsSection";
 import TopPicksSection from "./TopPicksSection";
 import EggsSection from "./EggsSection";
+import MasalaSection from "./MasalaSection";
 import TrendingCategoriesSection from "./TrendingCategoriesSection";
 import TrustFeaturesBanner from "./TrustFeaturesBanner";
 import QuickCategoryRow from "./QuickCategoryRow";
@@ -323,6 +324,9 @@ const DesktopHomeContent = ({ products = [], categories = [], heroConfig }) => {
 
         {/* ──── 2b. 🥚 FRESH EGGS SECTION ──── */}
         <EggsSection categories={categories} />
+
+        {/* ──── 2c. 🌶️ MASALA & SPICE MIXES SECTION ──── */}
+        <MasalaSection categories={categories} />
 
         {/* ──── 3. 📈 TRENDING NOW SECTION ──── */}
         <TrendingCategoriesSection categories={categories} />

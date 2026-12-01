@@ -23,8 +23,14 @@ const matchMeat = (text) => {
   return "other";
 };
 
+const MASALA_HEADER_REGEX = /masala\s*(&|and)\s*spice/i;
+
+export const isMasalaHeader = (name) => MASALA_HEADER_REGEX.test(String(name || ""));
+
 // Returns "mutton" | "chicken" | "other" for a category or product
 export const getMeatType = (item) => {
+  // "Mutton Masala" / "Chicken Masala" are spice mixes, not meat.
+  if (isMasalaHeader(item?.headerId?.name)) return "other";
   const own = matchMeat(meatText(item));
   if (own !== "other") return own;
   // Names like "Meatyns Regular" or "Sunday Family Pack" don't say the meat,
