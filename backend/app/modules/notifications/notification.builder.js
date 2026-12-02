@@ -371,18 +371,49 @@ function eventDefinition(eventType) {
       };
     case NOTIFICATION_EVENTS.LOW_STOCK_ALERT:
       return {
-        role: NOTIFICATION_ROLES.SELLER,
-        recipientIds: (payload) => normalizeIdList(payload.sellerId),
-        title: (payload) => {
-          const productName = String(payload.productName || "Product").trim() || "Product";
-          return `${productName} is running low`;
-        },
-        body: (payload) => {
-          const variantName = String(payload.variantName || "").trim();
-          const currentStock = Number(payload.currentStock || 0);
-          const itemLabel = variantName ? `${variantName}` : "this item";
-          return `Only ${currentStock} left for ${itemLabel}. Restock soon.`;
-        },
+        multi: true,
+        definitions: [
+          {
+            role: NOTIFICATION_ROLES.SELLER,
+            recipientIds: (payload) => normalizeIdList(payload.sellerId),
+            // Sellers do not see stock numbers (admin manages quantity), so the
+            // message says "running low" / "sold out" without a count.
+            // [DISABLED - seller stock] old seller message was:
+            //   title: `${productName} is running low`
+            //   body:  `Only ${currentStock} left for ${itemLabel}. Restock soon.`
+            title: (payload) => {
+              const productName = String(payload.productName || "Product").trim() || "Product";
+              return Number(payload.currentStock || 0) <= 0
+                ? `${productName} is sold out online`
+                : `${productName} is running low`;
+            },
+            body: (payload) => {
+              const variantName = String(payload.variantName || "").trim();
+              const itemLabel = variantName ? `${variantName}` : "This item";
+              return Number(payload.currentStock || 0) <= 0
+                ? `${itemLabel} is sold out. Customers now see "Arriving Shortly".`
+                : `${itemLabel} is running low online.`;
+            },
+          },
+          {
+            // Admin sets stock, so admin gets the count and the store name.
+            role: NOTIFICATION_ROLES.ADMIN,
+            recipientIds: (payload) => normalizeIdList(payload.adminIds),
+            title: (payload) => {
+              const productName = String(payload.productName || "Product").trim() || "Product";
+              const variantName = String(payload.variantName || "").trim();
+              const label = variantName ? `${productName} (${variantName})` : productName;
+              return Number(payload.currentStock || 0) <= 0 ? `Sold out: ${label}` : `Low stock: ${label}`;
+            },
+            body: (payload) => {
+              const shop = String(payload.shopName || "A store").trim() || "A store";
+              const stock = Number(payload.currentStock || 0);
+              return stock <= 0
+                ? `${shop}: stock is 0, customers see "Arriving Shortly". Add stock in Store Products.`
+                : `${shop}: only ${stock} left. Add stock in Store Products.`;
+            },
+          },
+        ],
       };
     case NOTIFICATION_EVENTS.ABANDONED_CART_REMINDER:
       return {
@@ -434,12 +465,18 @@ function eventData(eventType, payload = {}, role) {
     return {
       eventType,
       productId,
-      currentStock: Number(payload.currentStock || 0),
-      threshold: Number(payload.threshold || 0),
       variantSku: String(payload.variantSku || "").trim() || undefined,
       variantName: String(payload.variantName || "").trim() || undefined,
       imageUrl: String(payload.imageUrl || "").trim() || undefined,
-      link: buildSellerInventoryLink(productId),
+      // Stock count only goes to admins. [DISABLED - seller stock] it used to go
+      // to sellers too: currentStock: Number(payload.currentStock || 0), threshold: Number(payload.threshold || 0),
+      ...(role === NOTIFICATION_ROLES.ADMIN
+        ? { currentStock: Number(payload.currentStock || 0), threshold: Number(payload.threshold || 0) }
+        : {}),
+      link:
+        role === NOTIFICATION_ROLES.ADMIN
+          ? `${getFrontendBaseUrl()}/admin/store-products${payload.sellerId ? `?sellerId=${encodeURIComponent(String(payload.sellerId))}` : ""}`
+          : buildSellerInventoryLink(productId),
       ...(payload.data || {}),
     };
   }

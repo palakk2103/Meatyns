@@ -1,6 +1,7 @@
 import Product from "../models/product.js";
 import StockHistory from "../models/stockHistory.js";
 import { createLowStockAlertCandidate } from "./lowStockAlertService.js";
+import { checkPurchasable, tracksStock } from "./productAvailabilityService.js";
 
 const ONLINE_RESERVATION_MS = () =>
   parseInt(process.env.ONLINE_STOCK_RESERVATION_MS || "900000", 10);
@@ -36,47 +37,70 @@ export async function reserveStockForItems({
   for (const item of items) {
     const variantSku = String(item.variantSku || "").trim();
 
+    // One atomic update decides everything: product + variant switches ON,
+    // and enough stock unless the product is in "toggle" mode (stock not
+    // counted). In toggle mode the number still moves (and moves back on
+    // cancel) so every release path stays symmetric.
+    const qty = item.quantity;
+    const switchOn = { $ne: false };
     let updated;
     if (variantSku) {
-      // Decrement variant stock + master stock atomically
-      // Use $elemMatch to ensure stock check and sku match on the SAME array element
       updated = await Product.findOneAndUpdate(
         {
           _id: item.productId,
-          stock: { $gte: item.quantity },
-          variants: {
-            $elemMatch: {
-              sku: variantSku,
-              stock: { $gte: item.quantity },
+          isAvailable: switchOn,
+          $or: [
+            {
+              stockMode: "toggle",
+              variants: { $elemMatch: { sku: variantSku, isAvailable: switchOn } },
             },
-          },
+            {
+              stockMode: { $ne: "toggle" },
+              stock: { $gte: qty },
+              variants: { $elemMatch: { sku: variantSku, isAvailable: switchOn, stock: { $gte: qty } } },
+            },
+          ],
         },
         {
           $inc: {
-            stock: -item.quantity,
-            "variants.$.stock": -item.quantity,
+            stock: -qty,
+            "variants.$[v].stock": -qty,
           },
         },
-        { new: true, session },
+        { new: true, session, arrayFilters: [{ "v.sku": variantSku }] },
       );
     } else {
       updated = await Product.findOneAndUpdate(
         {
           _id: item.productId,
-          stock: { $gte: item.quantity },
+          isAvailable: switchOn,
+          $or: [{ stockMode: "toggle" }, { stockMode: { $ne: "toggle" }, stock: { $gte: qty } }],
         },
         {
-          $inc: { stock: -item.quantity },
+          $inc: { stock: -qty },
         },
         { new: true, session },
       );
     }
 
     if (!updated) {
-      const err = new Error(`Insufficient stock for product: ${item.productName}${variantSku ? ` (variant: ${variantSku})` : ""}`);
+      // Explain why (switched off vs. not enough stock). Best-effort read.
+      let reason = "";
+      try {
+        const current = await Product.findById(item.productId)
+          .select("name stock stockMode isAvailable variants")
+          .lean();
+        const check = checkPurchasable(current, variantSku, qty);
+        if (!check.ok && !/stock|Arriving/i.test(check.reason)) reason = check.reason;
+      } catch {
+        // fall back to the stock message
+      }
+      const label = `${item.productName}${variantSku ? ` (variant: ${variantSku})` : ""}`;
+      const err = new Error(reason ? `${label}: ${reason}` : `Insufficient stock for product: ${label}`);
       err.statusCode = 409;
       throw err;
     }
+    const countStock = tracksStock(updated);
 
     await StockHistory.create(
       [
@@ -107,7 +131,7 @@ export async function reserveStockForItems({
       }
     }
 
-    const alertCandidate = createLowStockAlertCandidate({
+    const alertCandidate = !countStock ? null : createLowStockAlertCandidate({
       product: updated,
       previousStock,
       currentStock: Number(updated.stock || 0),

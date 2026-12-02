@@ -15,6 +15,7 @@ import ProductSeo from '../components/seo/ProductSeo';
 import { trackViewContent } from '@/core/meta/pixelService';
 import { cleanProductName } from "@/core/utils/productName";
 import ServingOutletStrip from '../components/shared/ServingOutletStrip';
+import { ARRIVING_SHORTLY, isProductBuyable } from '@shared/utils/productAvailability';
 
 const ProductDetailPage = () => {
     const { id } = useParams();
@@ -343,8 +344,8 @@ const ProductDetailPage = () => {
                             </p>
                         </div>
                         <div className="bg-white p-4 rounded-2xl border border-slate-100 text-center shadow-sm">
-                            <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1">Stock</p>
-                            <p className="text-sm font-black text-slate-800">{product.stock > 0 ? 'In Stock' : 'Out of Stock'}</p>
+                            <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1">Availability</p>
+                            <p className="text-sm font-black text-slate-800">{isProductBuyable(product) ? 'Available' : ARRIVING_SHORTLY}</p>
                         </div>
                         <div className="bg-white p-4 rounded-2xl border border-slate-100 text-center shadow-sm">
                             <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1">Brand</p>
@@ -377,14 +378,15 @@ const ProductDetailPage = () => {
                         ) : (
                             <button
                                 type="button"
-                                disabled={product.stock <= 0}
+                                disabled={!isProductBuyable(product)}
                                 onClick={() => {
+                                    if (!isProductBuyable(product)) return;
                                     addToCart(product);
                                     showToast(`${product.name} added to cart`, 'success');
                                 }}
                                 className="flex-1 max-w-xs h-14 bg-primary hover:brightness-105 active:scale-95 text-slate-950 font-black rounded-2xl shadow-xl shadow-primary/20 flex items-center justify-center gap-2 transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                             >
-                                <Plus size={18} strokeWidth={3} /> ADD TO CART
+                                {isProductBuyable(product) ? (<><Plus size={18} strokeWidth={3} /> ADD TO CART</>) : ARRIVING_SHORTLY.toUpperCase()}
                             </button>
                         )}
                         <button

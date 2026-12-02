@@ -7,7 +7,7 @@ import {
     sendSellerLoginOtp,
     verifySellerLoginOtp,
 } from "../controller/sellerAuthController.js";
-import { getSellerProfile, updateSellerProfile, deleteSellerAccount, requestWithdrawal, getSellerBankDetails, updateSellerBankDetails, getNearbySellers, toggleStoreStatus, updateStoreHours } from "../controller/sellerController.js";
+import { getSellerProfile, updateSellerProfile, deleteSellerAccount, requestWithdrawal, getSellerBankDetails, updateSellerBankDetails, getNearbySellers, toggleStoreStatus, updateStoreHours, updateStoreHolidays } from "../controller/sellerController.js";
 import { getSellerStats, getSellerEarnings } from "../controller/sellerStatsController.js";
 import { getSellerWalletSummaryController } from "../controller/adminFinanceController.js";
 import { bulkCreateProducts } from "../controller/productController.js";
@@ -95,12 +95,20 @@ router.put(
     updateStoreHours
 );
 
+router.put(
+    "/holidays",
+    verifyToken,
+    allowRoles("seller"),
+    updateStoreHolidays
+);
+
 // Product Bulk Creation Alias under /seller/products/bulk
+// [DISABLED - seller product editing] Admin only now: sellers no longer add or
+// edit products. To restore, put back: allowRoles("seller", "admin"), requireApprovedSeller,
 router.post(
     "/products/bulk",
     verifyToken,
-    allowRoles("seller", "admin"),
-    requireApprovedSeller,
+    allowRoles("admin"),
     bulkCreateProducts
 );
 

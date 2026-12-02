@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { customerApi } from "../services/customerApi";
 import { useToast } from "@shared/components/ui/Toast";
+import { isProductBuyable } from "@shared/utils/productAvailability";
 
 const RecipeDetailPage = () => {
   const { id } = useParams();
@@ -35,7 +36,7 @@ const RecipeDetailPage = () => {
         // Pre-select all available mapped ingredients
         if (Array.isArray(payload?.ingredients)) {
           const mappedIds = payload.ingredients
-            .filter((i) => i.productId && i.productId.stock > 0 && i.productId.status === "active")
+            .filter((i) => i.productId && isProductBuyable(i.productId) && i.productId.status === "active")
             .map((i) => String(i.productId._id));
           setSelectedProductIds(mappedIds);
         }
@@ -199,7 +200,7 @@ const RecipeDetailPage = () => {
             {recipe.ingredients?.map((ing, idx) => {
               const product = ing.productId;
               const hasProduct = Boolean(product);
-              const isAvailable = hasProduct && product.stock > 0 && product.status === "active";
+              const isAvailable = hasProduct && isProductBuyable(product) && product.status === "active";
               const pIdStr = product ? String(product._id) : null;
               const isChecked = pIdStr && selectedProductIds.includes(pIdStr);
 

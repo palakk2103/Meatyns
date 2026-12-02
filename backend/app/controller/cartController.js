@@ -5,6 +5,7 @@ import Order from "../models/order.js";
 import handleResponse from "../utils/helper.js";
 import { getApprovedOrLegacyFilter } from "../services/productModerationService.js";
 import { evaluateProductAvailability } from "../services/productSchedulingService.js";
+import { checkPurchasable, tracksStock } from "../services/productAvailabilityService.js";
 import {
   evaluateCartServiceability,
   parseCustomerCoordinates,
@@ -32,7 +33,7 @@ async function getCustomerVisibleProductById(productId) {
     _id: productId,
     ...CUSTOMER_VISIBLE_PRODUCT_MATCH,
   })
-    .select("_id name isScheduled scheduleDays availableFromTime availableToTime scheduleStartDate scheduleEndDate minOrderQty maxOrderQty orderIncrement unit")
+    .select("_id name isScheduled scheduleDays availableFromTime availableToTime scheduleStartDate scheduleEndDate minOrderQty maxOrderQty orderIncrement unit stock stockMode isAvailable variants")
     .lean();
 }
 
@@ -89,6 +90,11 @@ export const addToCart = async (req, res) => {
     const scheduleCheck = evaluateProductAvailability(customerVisibleProduct);
     if (!scheduleCheck.isAvailable) {
       return handleResponse(res, 400, `Product is currently unavailable: ${scheduleCheck.message}`);
+    }
+
+    const purchasable = checkPurchasable(customerVisibleProduct, normalizedVariantSku);
+    if (!purchasable.ok) {
+      return handleResponse(res, 400, `${customerVisibleProduct.name}: ${purchasable.reason}`);
     }
 
     const requestedQty = Number(quantity);
@@ -360,15 +366,17 @@ export const reorderPreviousOrder = async (req, res) => {
       }
 
       const requestedQty = Math.max(0.01, Number(pastItem.quantity) || 1);
-      if (product.stock <= 0) {
+      const pastVariantSku = String(pastItem.variantSku || pastItem.variantSlot || "").trim();
+      const purchasable = checkPurchasable(product, pastVariantSku);
+      if (!purchasable.ok) {
         unavailableItems.push({
           name: product.name,
-          reason: "Out of stock",
+          reason: purchasable.reason,
         });
         continue;
       }
 
-      const qtyToAdd = Math.min(product.stock, requestedQty);
+      const qtyToAdd = tracksStock(product) ? Math.min(product.stock, requestedQty) : requestedQty;
       const currentPrice = product.salePrice > 0 ? product.salePrice : product.price;
       const previousPrice = Number(pastItem.price) || 0;
 

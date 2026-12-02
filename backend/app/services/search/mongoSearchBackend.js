@@ -111,6 +111,10 @@ export class MongoSearchBackend extends SearchBackend {
         sellerId: 1,
         stock: 1,
         status: 1,
+        // Needed by the app to show "Arriving Shortly" / grey variants.
+        isAvailable: 1,
+        stockMode: 1,
+        variants: 1,
       };
       
       // Add text score if text search is used

@@ -3,7 +3,11 @@ import mongoose from "mongoose";
 import Product from "../models/product.js";
 import Category from "../models/category.js";
 import Seller from "../models/seller.js";
-import { getSellerCurrentOpenStatus } from "../services/storeStatusService.js";
+import {
+  getSellerCurrentOpenStatus,
+  getSellerStoreStatus,
+  STORE_STATUS_FIELDS,
+} from "../services/storeStatusService.js";
 import { handleResponse } from "../utils/helper.js";
 import { estimateBrowseDeliveryEta } from "../services/deliverySlotService.js";
 import { getOrCreateFinanceSettings } from "../services/finance/financeSettingsService.js";
@@ -36,7 +40,7 @@ export const getLocationServiceability = async (req, res) => {
     if (selected) {
       try {
         const [sellerDoc, financeSettings] = await Promise.all([
-          Seller.findById(selected.sellerId).select("_id shopName locality city").lean(),
+          Seller.findById(selected.sellerId).select(`_id shopName locality city ${STORE_STATUS_FIELDS}`).lean(),
           getOrCreateFinanceSettings().catch(() => null),
         ]);
         const eta = estimateBrowseDeliveryEta({
@@ -54,6 +58,9 @@ export const getLocationServiceability = async (req, res) => {
           etaMinMinutes: eta.minMinutes,
           etaMaxMinutes: eta.maxMinutes,
           deliveryMethod: eta.method,
+          // Open/closed now, today's hours, holiday and next opening time, so
+          // the app can show "Closed today - opens tomorrow 9:00 AM".
+          storeStatus: getSellerStoreStatus(sellerDoc),
         };
       } catch (infoError) {
         logger.warn?.("[serviceability] outlet info failed", { error: infoError.message });
@@ -571,7 +578,7 @@ export const getProducts = async (req, res) => {
       const [foundProducts, total] = await Promise.all([
         Product.find(catalogPage ? catalogPage.filter : finalQuery)
           .select(
-            "name slug metaTitle metaDescription seoKeywords description sku price salePrice stock brand weight mainImage galleryImages headerId categoryId subcategoryId sellerId status approvalStatus approvalRequestedAt approvalReviewedAt approvalReviewedBy approvalNote lastSubmittedByRole isFeatured variants createdAt cutType boneType skinType freshness unit unitValue orderIncrement minOrderQty maxOrderQty isScheduled scheduleDays availableFromTime availableToTime tieredPricing",
+            "name slug metaTitle metaDescription seoKeywords description sku price salePrice stock brand weight mainImage galleryImages headerId categoryId subcategoryId sellerId status approvalStatus approvalRequestedAt approvalReviewedAt approvalReviewedBy approvalNote lastSubmittedByRole isFeatured variants isAvailable stockMode createdAt cutType boneType skinType freshness unit unitValue orderIncrement minOrderQty maxOrderQty isScheduled scheduleDays availableFromTime availableToTime tieredPricing",
           )
           // No .populate() — names resolved via cache-backed entityNameCache
           .sort(sortQuery)
@@ -609,7 +616,7 @@ export const getProducts = async (req, res) => {
       // Fetch full seller docs for open status check
       const sellerDocs = sellerIdSet.size > 0
         ? await Seller.find({ _id: { $in: [...sellerIdSet] } })
-            .select("_id shopName isOnline isManualOverride adminClosed storeHours isActive applicationStatus")
+            .select("_id shopName isOnline isManualOverride adminClosed storeHours holidays isActive applicationStatus")
             .lean()
         : [];
       
@@ -747,7 +754,7 @@ export const getSellerProducts = async (req, res) => {
     ] = await Promise.all([
       Product.find(catalogPage ? catalogPage.filter : query)
         .select(
-          "name slug metaTitle metaDescription seoKeywords description sku price salePrice stock lowStockAlert brand weight mainImage galleryImages headerId categoryId subcategoryId sellerId status approvalStatus approvalRequestedAt approvalReviewedAt approvalReviewedBy approvalNote lastSubmittedByRole isFeatured variants createdAt",
+          "name slug metaTitle metaDescription seoKeywords description sku price salePrice stock lowStockAlert brand weight mainImage galleryImages headerId categoryId subcategoryId sellerId status approvalStatus approvalRequestedAt approvalReviewedAt approvalReviewedBy approvalNote lastSubmittedByRole isFeatured variants isAvailable stockMode priceOverride createdAt",
         )
         .populate("headerId", "name")
         .populate("categoryId", "name")
@@ -827,8 +834,21 @@ export const getSellerProducts = async (req, res) => {
       }),
     ]);
 
+    // Stock is admin-only: sellers never receive quantities.
+    // [DISABLED - seller stock] To show sellers stock again, return
+    // `catalogPage ? catalogPage.reorder(products) : products` without .map(withoutStock).
+    const withoutStock = (p) => {
+      const { stock, lowStockAlert, ...rest } = p;
+      return {
+        ...rest,
+        variants: (p.variants || []).map(({ stock: _vStock, ...v }) => v),
+      };
+    };
+
     return handleResponse(res, 200, "Seller products fetched", {
-      items: normalizeProductListModeration(catalogPage ? catalogPage.reorder(products) : products),
+      items: normalizeProductListModeration(
+        (catalogPage ? catalogPage.reorder(products) : products).map(withoutStock),
+      ),
       page,
       limit,
       total,
@@ -836,8 +856,9 @@ export const getSellerProducts = async (req, res) => {
       summary: {
         total: totalAll,
         active: activeCount,
-        lowStock: lowStockCount,
-        outOfStock: outOfStockCount,
+        // [DISABLED - seller stock] was: lowStock: lowStockCount, outOfStock: outOfStockCount,
+        lowStock: null,
+        outOfStock: null,
         pending: pendingCount,
         approved: approvedCount,
         rejected: rejectedCount,
@@ -1323,6 +1344,18 @@ export const updateProduct = async (req, res) => {
       { new: true, runValidators: true },
     );
     
+    // Every store sells its own copy of a catalogue product (matched by name).
+    // Admin content edits (name, photos, description, SEO, category...) apply
+    // to every copy; price, stock and switches stay per store.
+    let copiesUpdated = 0;
+    if (role === "admin" && String(req.body?.applyToAllStores ?? "true") !== "false" && updatedProduct) {
+      try {
+        copiesUpdated = await propagateCatalogContent(product.name, updatedProduct);
+      } catch (propagateErr) {
+        logger.error("Catalog content propagation failed", { scope: "updateProduct", error: propagateErr });
+      }
+    }
+
     // Enqueue search indexing asynchronously
     await enqueueProductIndex(id);
     await invalidate(`cache:catalog:product:${id}`);
@@ -1344,7 +1377,7 @@ export const updateProduct = async (req, res) => {
     return handleResponse(
       res,
       200,
-      successMessage,
+      copiesUpdated > 0 ? `${successMessage} (also applied to ${copiesUpdated} other store${copiesUpdated === 1 ? "" : "s"})` : successMessage,
       normalizeProductDocumentModeration(updatedProduct?.toObject?.() || updatedProduct),
     );
   } catch (error) {
@@ -1367,6 +1400,42 @@ export const updateProduct = async (req, res) => {
     return handleResponse(res, 500, error.message);
   }
 };
+
+/* Fields that describe WHAT a catalogue product is (same in every store). */
+const CATALOG_CONTENT_FIELDS = [
+  "name", "description", "metaTitle", "metaDescription", "seoKeywords",
+  "mainImage", "galleryImages", "headerId", "categoryId", "subcategoryId",
+  "tags", "brand", "weight", "unit", "unitValue", "cutType", "boneType",
+  "skinType", "freshness", "orderIncrement", "minOrderQty", "maxOrderQty",
+  "avgKgPerAnimal",
+];
+
+const escapeRegex = (text) => String(text).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/**
+ * Copy the catalogue content of `source` onto every other store's copy of the
+ * product named `previousName` (case-insensitive). Returns how many changed.
+ */
+async function propagateCatalogContent(previousName, source) {
+  const name = String(previousName || "").trim();
+  if (!name) return 0;
+  const update = {};
+  for (const field of CATALOG_CONTENT_FIELDS) {
+    if (source[field] !== undefined) update[field] = source[field];
+  }
+  const copies = await Product.find({
+    _id: { $ne: source._id },
+    name: { $regex: `^\\s*${escapeRegex(name)}\\s*$`, $options: "i" },
+  }).select("_id slug").lean();
+  if (!copies.length) return 0;
+  await Product.updateMany({ _id: { $in: copies.map((c) => c._id) } }, { $set: update });
+  for (const copy of copies) {
+    await enqueueProductIndex(String(copy._id)).catch(() => {});
+    await invalidate(`cache:catalog:product:${copy._id}`).catch(() => {});
+    if (copy.slug) await invalidate(`cache:catalog:product:${copy.slug}`).catch(() => {});
+  }
+  return copies.length;
+}
 
 /* ===============================
    DELETE PRODUCT
@@ -1437,12 +1506,12 @@ export const getProductById = async (req, res) => {
       async () =>
         Product.findOne(lookupQuery)
           .select(
-            "name slug metaTitle metaDescription seoKeywords description sku price salePrice stock lowStockAlert brand weight mainImage galleryImages headerId categoryId subcategoryId sellerId status approvalStatus approvalRequestedAt approvalReviewedAt approvalReviewedBy approvalNote lastSubmittedByRole isFeatured variants createdAt",
+            "name slug metaTitle metaDescription seoKeywords description sku price salePrice stock lowStockAlert brand weight mainImage galleryImages headerId categoryId subcategoryId sellerId status approvalStatus approvalRequestedAt approvalReviewedAt approvalReviewedBy approvalNote lastSubmittedByRole isFeatured variants isAvailable stockMode priceOverride createdAt",
           )
           .populate("headerId", "name")
           .populate("categoryId", "name")
           .populate("subcategoryId", "name")
-          .populate("sellerId", "shopName isOnline isManualOverride adminClosed storeHours isActive applicationStatus")
+          .populate("sellerId", "shopName isOnline isManualOverride adminClosed storeHours holidays isActive applicationStatus")
           .lean(),
       getTTL("product"),
     );
@@ -1599,7 +1668,7 @@ export const getModerationProducts = async (req, res) => {
     ] = await Promise.all([
       Product.find(catalogPage ? catalogPage.filter : moderatedQuery)
         .select(
-          "name slug metaTitle metaDescription seoKeywords description sku price salePrice stock lowStockAlert brand weight mainImage galleryImages headerId categoryId subcategoryId sellerId status approvalStatus approvalRequestedAt approvalReviewedAt approvalReviewedBy approvalNote lastSubmittedByRole isFeatured variants createdAt",
+          "name slug metaTitle metaDescription seoKeywords description sku price salePrice stock lowStockAlert brand weight mainImage galleryImages headerId categoryId subcategoryId sellerId status approvalStatus approvalRequestedAt approvalReviewedAt approvalReviewedBy approvalNote lastSubmittedByRole isFeatured variants isAvailable stockMode priceOverride createdAt",
         )
         .populate("headerId", "name")
         .populate("categoryId", "name")

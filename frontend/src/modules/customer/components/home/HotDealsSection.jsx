@@ -9,6 +9,7 @@ import { applyCloudinaryTransform } from "@/core/utils/imageUtils";
 import { getMeatType, isEggProduct } from "../../utils/categoryFilter";
 import { cleanProductName } from "@/core/utils/productName";
 import { getDefaultVariantDisplay, getOfferCardPricing } from "../../utils/variantDisplay";
+import { ARRIVING_SHORTLY, isProductBuyable } from "@shared/utils/productAvailability";
 
 // 4 Curated Hot Deals using real product IDs from database
 export const DEFAULT_HOT_DEALS = [
@@ -187,6 +188,9 @@ const HotDealsSection = ({ products = [] }) => {
         {displayItems.map((product) => {
           const isWishlisted = isInWishlist(product.id || product._id);
           const quantity = getQuantity(product);
+          const isStoreClosed =
+            product.raw?.isStoreOpen === false || product.raw?.sellerId?.isStoreOpen === false;
+          const isArrivingShortly = !isProductBuyable(product.raw || product);
 
           return (
             <div
@@ -255,7 +259,16 @@ const HotDealsSection = ({ products = [] }) => {
 
                 {/* Add to Cart / Quantity Stepper Button */}
                 <div className="pt-0.5 sm:pt-1">
-                  {quantity > 0 ? (
+                  {isStoreClosed || isArrivingShortly ? (
+                    <button
+                      type="button"
+                      disabled
+                      onClick={(e) => e.stopPropagation()}
+                      className="w-full h-6.5 sm:h-8 py-0.5 sm:py-1 px-2 sm:px-3 rounded-lg sm:rounded-xl bg-slate-100 text-slate-500 text-[10px] sm:text-xs font-semibold cursor-not-allowed border border-slate-200"
+                    >
+                      {isStoreClosed ? "Store Closed" : ARRIVING_SHORTLY}
+                    </button>
+                  ) : quantity > 0 ? (
                     <div
                       style={{ borderColor: "#FDCE04" }}
                       className="flex items-center bg-white border border-[#FDCE04] rounded-lg sm:rounded-xl p-0.5 justify-between h-6.5 sm:h-8"

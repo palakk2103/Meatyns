@@ -56,6 +56,25 @@ const productSchema = new mongoose.Schema(
             type: Number,
             default: 5,
         },
+        // ON/OFF switch the seller or admin flips. OFF = customer sees
+        // "Arriving Shortly" and cannot add the product to the cart.
+        isAvailable: {
+            type: Boolean,
+            default: true,
+        },
+        // "quantity": stock is counted; 0 stock = "Arriving Shortly".
+        // "toggle": stock is not counted; only the ON/OFF switches decide.
+        stockMode: {
+            type: String,
+            enum: ["quantity", "toggle"],
+            default: "quantity",
+        },
+        // true = admin gave THIS store its own price; city-wide price
+        // updates skip it.
+        priceOverride: {
+            type: Boolean,
+            default: false,
+        },
         brand: {
             type: String,
             trim: true,
@@ -209,6 +228,7 @@ const productSchema = new mongoose.Schema(
                 salePrice: Number,
                 stock: Number,
                 sku: String,
+                isAvailable: { type: Boolean, default: true },
                 tieredPricing: [
                     {
                         minQty: { type: Number, required: true, min: 0.01 },

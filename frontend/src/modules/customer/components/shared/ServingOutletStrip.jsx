@@ -2,6 +2,7 @@ import React from "react";
 import { Store, MapPin, Clock } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useServingOutlet, formatOutletDistance } from "../../hooks/useServingOutlet";
+import { describeStoreStatus } from "@shared/utils/storeStatus";
 
 /**
  * Tells the customer which outlet the products they are viewing come from,
@@ -14,13 +15,14 @@ const ServingOutletStrip = ({ className = "", compact = false }) => {
 
   const area = [outlet.locality, outlet.city].filter(Boolean).join(", ");
   const distance = formatOutletDistance(outlet.distanceKm);
+  const status = describeStoreStatus(outlet.storeStatus);
 
   return (
+    <div className={cn("flex flex-col gap-1.5", className)}>
     <div
       className={cn(
         "flex flex-wrap items-center gap-x-3 gap-y-1 rounded-2xl border border-red-100 bg-white/90 text-slate-700",
         compact ? "px-3 py-2 text-[11px]" : "px-4 py-2.5 text-xs md:text-sm",
-        className,
       )}
     >
       <span className="flex items-center gap-1.5 min-w-0">
@@ -45,6 +47,29 @@ const ServingOutletStrip = ({ className = "", compact = false }) => {
           <span className="font-semibold">{outlet.etaLabel}</span>
         </span>
       )}
+      {status?.isOpen && status.detail && (
+        <span className="flex items-center gap-1 shrink-0">
+          <span className="w-2 h-2 rounded-full bg-emerald-500" />
+          <span className="font-semibold text-emerald-700">Open</span>
+          <span className="text-slate-500">· {status.detail}</span>
+        </span>
+      )}
+    </div>
+    {status && !status.isOpen && (
+      <div
+        role="status"
+        className={cn(
+          "rounded-2xl border border-rose-200 bg-rose-50 text-rose-800",
+          compact ? "px-3 py-2 text-[11px]" : "px-4 py-2.5 text-xs md:text-sm",
+        )}
+      >
+        <span className="font-bold">{status.title}</span>
+        {status.detail && <span className="text-rose-700"> · {status.detail}</span>}
+        <span className="block text-rose-600/80 mt-0.5">
+          You can browse products; ordering opens when the store does.
+        </span>
+      </div>
+    )}
     </div>
   );
 };

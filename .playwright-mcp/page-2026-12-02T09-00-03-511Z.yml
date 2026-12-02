@@ -1,0 +1,169 @@
+- generic [ref=f2e2]:
+  - generic [ref=f2e5]:
+    - complementary [ref=f2e6]:
+      - generic [ref=f2e7]:
+        - generic [ref=f2e9]:
+          - generic [ref=f2e10]: M
+          - generic [ref=f2e12]:
+            - heading "Meatyns" [level=1] [ref=f2e13]
+            - generic [ref=f2e14]: Seller Panel
+        - navigation [ref=f2e15]:
+          - paragraph [ref=f2e16]: Core Management
+          - link "Dashboard" [ref=f2e17] [cursor=pointer]:
+            - /url: /seller
+          - link "Products" [ref=f2e22] [cursor=pointer]:
+            - /url: /seller/products
+          - link "Online Sales" [ref=f2e27] [cursor=pointer]:
+            - /url: /seller/sales
+          - link "Store Timing & Holidays" [ref=f2e32] [cursor=pointer]:
+            - /url: /seller/store-timing
+          - link "Daily Carcass Log" [ref=f2e38] [cursor=pointer]:
+            - /url: /seller/daily-stock
+          - link "Orders" [ref=f2e43] [cursor=pointer]:
+            - /url: /seller/orders
+          - link "Returns" [ref=f2e48] [cursor=pointer]:
+            - /url: /seller/returns
+          - link "Track Orders" [ref=f2e53] [cursor=pointer]:
+            - /url: /seller/tracking
+          - link "Sales Reports" [ref=f2e59] [cursor=pointer]:
+            - /url: /seller/analytics
+          - link "Money Request" [ref=f2e64] [cursor=pointer]:
+            - /url: /seller/withdrawals
+          - link "Payment History" [ref=f2e69] [cursor=pointer]:
+            - /url: /seller/transactions
+          - link "Earnings" [ref=f2e74] [cursor=pointer]:
+            - /url: /seller/earnings
+          - link "Profile" [ref=f2e79] [cursor=pointer]:
+            - /url: /seller/profile
+          - link "Help & Support" [ref=f2e84] [cursor=pointer]:
+            - /url: /seller/support
+          - link "Privacy Policy" [ref=f2e89] [cursor=pointer]:
+            - /url: /seller/privacy
+        - generic [ref=f2e96] [cursor=pointer]:
+          - generic [ref=f2e97]: M
+          - generic [ref=f2e100]:
+            - paragraph [ref=f2e101]: Seller Console
+            - paragraph [ref=f2e102]: Seller
+    - generic [ref=f2e103]:
+      - banner [ref=f2e104]:
+        - textbox "Search products by name or SKU..." [ref=f2e109]
+        - generic [ref=f2e110]:
+          - button "Store Open" [ref=f2e112]
+          - button [ref=f2e120]
+          - button "K Kolhapur Owner seller" [ref=f2e125]:
+            - generic [ref=f2e126]: K
+            - generic [ref=f2e127]:
+              - paragraph [ref=f2e128]: Kolhapur Owner
+              - paragraph [ref=f2e129]: seller
+          - button "Sign Out" [ref=f2e130]
+      - main [ref=f2e134]:
+        - generic [ref=f2e136]:
+          - generic [ref=f2e137]:
+            - heading "Store Timing & Holidays" [level=1] [ref=f2e138]
+            - paragraph [ref=f2e139]: Customers and admin see your opening hours and holidays.
+          - generic [ref=f2e145]:
+            - paragraph [ref=f2e146]: "Customers see right now: Store closed today"
+            - paragraph [ref=f2e147]: "Holiday: Family function · Opens tomorrow at 12:00 AM"
+          - generic [ref=f2e149]:
+            - generic [ref=f2e150]:
+              - generic [ref=f2e151]:
+                - heading "Store Operating Hours & Schedule" [level=2] [ref=f2e156]
+                - paragraph [ref=f2e157]: Automatically set your store Online & Offline based on weekly opening hours.
+              - generic [ref=f2e158]:
+                - generic [ref=f2e159]: "Auto-Schedule Mode:"
+                - button [ref=f2e160]
+            - generic [ref=f2e162]:
+              - generic [ref=f2e163]:
+                - generic [ref=f2e164]:
+                  - checkbox "Monday" [checked] [ref=f2e165] [cursor=pointer]
+                  - generic [ref=f2e166] [cursor=pointer]: Monday
+                - generic [ref=f2e167]:
+                  - generic [ref=f2e168]: "Open:"
+                  - textbox [ref=f2e169]: 00:00
+                  - generic [ref=f2e170]: to
+                  - generic [ref=f2e171]: "Close:"
+                  - textbox [ref=f2e172]: 23:59
+              - generic [ref=f2e173]:
+                - generic [ref=f2e174]:
+                  - checkbox "Tuesday" [checked] [ref=f2e175] [cursor=pointer]
+                  - generic [ref=f2e176] [cursor=pointer]: Tuesday
+                - generic [ref=f2e177]:
+                  - generic [ref=f2e178]: "Open:"
+                  - textbox [ref=f2e179]: 00:00
+                  - generic [ref=f2e180]: to
+                  - generic [ref=f2e181]: "Close:"
+                  - textbox [ref=f2e182]: 23:59
+              - generic [ref=f2e183]:
+                - generic [ref=f2e184]:
+                  - checkbox "Wednesday" [checked] [ref=f2e185] [cursor=pointer]
+                  - generic [ref=f2e186] [cursor=pointer]: Wednesday
+                - generic [ref=f2e187]:
+                  - generic [ref=f2e188]: "Open:"
+                  - textbox [ref=f2e189]: 00:00
+                  - generic [ref=f2e190]: to
+                  - generic [ref=f2e191]: "Close:"
+                  - textbox [ref=f2e192]: 23:59
+              - generic [ref=f2e193]:
+                - generic [ref=f2e194]:
+                  - checkbox "Thursday" [checked] [ref=f2e195] [cursor=pointer]
+                  - generic [ref=f2e196] [cursor=pointer]: Thursday
+                - generic [ref=f2e197]:
+                  - generic [ref=f2e198]: "Open:"
+                  - textbox [ref=f2e199]: 00:00
+                  - generic [ref=f2e200]: to
+                  - generic [ref=f2e201]: "Close:"
+                  - textbox [ref=f2e202]: 23:59
+              - generic [ref=f2e203]:
+                - generic [ref=f2e204]:
+                  - checkbox "Friday" [checked] [ref=f2e205] [cursor=pointer]
+                  - generic [ref=f2e206] [cursor=pointer]: Friday
+                - generic [ref=f2e207]:
+                  - generic [ref=f2e208]: "Open:"
+                  - textbox [ref=f2e209]: 00:00
+                  - generic [ref=f2e210]: to
+                  - generic [ref=f2e211]: "Close:"
+                  - textbox [ref=f2e212]: 23:59
+              - generic [ref=f2e213]:
+                - generic [ref=f2e214]:
+                  - checkbox "Saturday" [checked] [ref=f2e215] [cursor=pointer]
+                  - generic [ref=f2e216] [cursor=pointer]: Saturday
+                - generic [ref=f2e217]:
+                  - generic [ref=f2e218]: "Open:"
+                  - textbox [ref=f2e219]: 00:00
+                  - generic [ref=f2e220]: to
+                  - generic [ref=f2e221]: "Close:"
+                  - textbox [ref=f2e222]: 23:59
+              - generic [ref=f2e223]:
+                - generic [ref=f2e224]:
+                  - checkbox "Sunday" [checked] [ref=f2e225] [cursor=pointer]
+                  - generic [ref=f2e226] [cursor=pointer]: Sunday
+                - generic [ref=f2e227]:
+                  - generic [ref=f2e228]: "Open:"
+                  - textbox [ref=f2e229]: 00:00
+                  - generic [ref=f2e230]: to
+                  - generic [ref=f2e231]: "Close:"
+                  - textbox [ref=f2e232]: 23:59
+            - button "Save Operating Hours" [ref=f2e234]
+          - generic [ref=f2e236]:
+            - generic [ref=f2e237]:
+              - heading "Holidays (store closed all day)" [level=2] [ref=f2e243]
+              - paragraph [ref=f2e244]: Add the dates your shop will stay closed. Customers can still see your products, but can’t order on these days. Admin can see them too.
+            - generic [ref=f2e245]:
+              - generic [ref=f2e246]:
+                - text: Date
+                - textbox "Date" [ref=f2e247]
+              - generic [ref=f2e248]:
+                - text: Reason (optional)
+                - textbox "Reason (optional)" [ref=f2e249]:
+                  - /placeholder: e.g. Diwali
+              - button "Add holiday" [ref=f2e250]
+            - list [ref=f2e253]:
+              - listitem [ref=f2e254]:
+                - generic [ref=f2e255]:
+                  - paragraph [ref=f2e256]: Wed, 2 Dec, 2026Today
+                  - paragraph [ref=f2e257]: Family function
+                - button "Remove holiday on Wed, 2 Dec, 2026" [ref=f2e258]
+  - region "Notifications alt+T":
+    - list:
+      - listitem [ref=f2e262]:
+        - generic [ref=f2e266]: Store will be closed on Wed, 2 Dec, 2026

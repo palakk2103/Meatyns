@@ -1,0 +1,4 @@
+[     344ms] [INFO] %cDownload the React DevTools for a better development experience: https://react.dev/link/react-devtools font-weight:bold @ http://localhost:5199/node_modules/.vite/deps/react-dom_client.js?v=707a6b01:20103
+[     915ms] [LOG] [orderSocket] Creating new Socket.IO connection to: http://localhost:7100 @ http://localhost:5199/src/core/services/orderSocket.js:36
+[    1045ms] [LOG] [orderSocket] Socket connected, ID: vb9j2JTPkXkzBgPeAAAF @ http://localhost:5199/src/core/services/orderSocket.js:49
+[   12814ms] [WARNING] [push] Deferred registration failed: Notification permission not granted @ http://localhost:5199/src/core/context/AuthContext.jsx:150

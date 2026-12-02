@@ -6,7 +6,8 @@ import Orders from "../pages/Orders";
 import {
   HiOutlineSquares2X2,
   HiOutlineCube,
-  HiOutlineDocumentArrowUp,
+  HiOutlinePresentationChartLine,
+  HiOutlineClock,
   HiOutlineCurrencyDollar,
   HiOutlineUser,
   HiOutlineTruck,
@@ -17,18 +18,27 @@ import {
   HiOutlineLifebuoy,
   HiOutlineShieldCheck,
   HiOutlineClipboardDocumentList,
+  // [DISABLED - seller product editing] icon for the "Bulk Upload" menu item
+  // HiOutlineDocumentArrowUp,
 } from "react-icons/hi2";
 
 const Dashboard = React.lazy(() => import("../pages/Dashboard"));
-const ProductManagement = React.lazy(
-  () => import("../pages/ProductManagement"),
-);
-const StockManagement = React.lazy(() => import("../pages/StockManagement"));
+// Sellers only switch products ON/OFF; admin adds/edits products, prices and stock.
+// [DISABLED - seller product editing] Old seller product pages. The files are
+// kept; to bring them back, uncomment these imports, the menu items and the
+// routes marked "[DISABLED - seller product editing]" below.
+// const ProductManagement = React.lazy(
+//   () => import("../pages/ProductManagement"),
+// );
+// const StockManagement = React.lazy(() => import("../pages/StockManagement"));
+// const AddProduct = React.lazy(() => import("../pages/AddProduct"));
+// const BulkUploadProducts = React.lazy(
+//   () => import("../pages/BulkUploadProducts"),
+// );
+const ProductAvailability = React.lazy(() => import("../pages/ProductAvailability"));
+const StoreTiming = React.lazy(() => import("../pages/StoreTiming"));
+const SalesReport = React.lazy(() => import("../pages/SalesReport"));
 const DailyStock = React.lazy(() => import("../pages/DailyStock"));
-const AddProduct = React.lazy(() => import("../pages/AddProduct"));
-const BulkUploadProducts = React.lazy(
-  () => import("../pages/BulkUploadProducts"),
-);
 // Note: Orders is imported eagerly above to avoid dynamic import issues
 const Returns = React.lazy(() => import("../pages/Returns"));
 const Earnings = React.lazy(() => import("../pages/Earnings"));
@@ -41,8 +51,11 @@ const Withdrawals = React.lazy(() => import("../pages/Withdrawals"));
 const navItems = [
   { label: "Dashboard", path: "/seller", icon: HiOutlineSquares2X2, end: true },
   { label: "Products", path: "/seller/products", icon: HiOutlineCube },
-  { label: "Bulk Upload", path: "/seller/products/bulk", icon: HiOutlineDocumentArrowUp },
-  { label: "Stock", path: "/seller/inventory", icon: HiOutlineArchiveBox },
+  // [DISABLED - seller product editing]
+  // { label: "Bulk Upload", path: "/seller/products/bulk", icon: HiOutlineDocumentArrowUp },
+  // { label: "Stock", path: "/seller/inventory", icon: HiOutlineArchiveBox },
+  { label: "Online Sales", path: "/seller/sales", icon: HiOutlinePresentationChartLine },
+  { label: "Store Timing & Holidays", path: "/seller/store-timing", icon: HiOutlineClock },
   { label: "Daily Carcass Log", path: "/seller/daily-stock", icon: HiOutlineClipboardDocumentList },
   { label: "Orders", path: "/seller/orders", icon: HiOutlineTruck },
   { label: "Returns", path: "/seller/returns", icon: HiOutlineArchiveBox },
@@ -81,10 +94,18 @@ const SellerRoutes = () => {
     <DashboardLayout navItems={navItems} title="Seller Panel">
       <Routes>
         <Route path="/" element={<Dashboard />} />
+        <Route path="/products" element={<ProductAvailability />} />
+        {/* [DISABLED - seller product editing] To restore, swap these back in for
+            the ProductAvailability route above and the two redirects below:
         <Route path="/products" element={<ProductManagement />} />
         <Route path="/products/add" element={<AddProduct />} />
         <Route path="/products/bulk" element={<BulkUploadProducts />} />
         <Route path="/inventory" element={<StockManagement />} />
+        */}
+        <Route path="/products/*" element={<Navigate to="/seller/products" replace />} />
+        <Route path="/inventory" element={<Navigate to="/seller/products" replace />} />
+        <Route path="/sales" element={<SalesReport />} />
+        <Route path="/store-timing" element={<StoreTiming />} />
         <Route path="/daily-stock" element={<DailyStock />} />
         <Route path="/orders" element={<Orders />} />
         <Route path="/returns" element={<Returns />} />

@@ -100,6 +100,12 @@ const SellerDetail = () => {
                         <RotateCw className={cn("h-4 w-4 text-primary", isRefreshing && "animate-spin")} />
                         SYNC DATA
                     </button>
+                    <button
+                        onClick={() => navigate(`/admin/store-products?sellerId=${id}`)}
+                        className="flex items-center gap-2 px-5 py-3 bg-white ring-1 ring-slate-200 text-slate-700 rounded-2xl text-xs font-bold hover:bg-slate-50 transition-all"
+                    >
+                        STOCK & ON/OFF
+                    </button>
                     <button className="flex items-center gap-2 px-5 py-3 bg-slate-900 text-white rounded-2xl text-xs font-bold hover:bg-slate-800 transition-all shadow-lg shadow-slate-200">
                         <Edit3 className="h-4 w-4" />
                         EDIT SHOP

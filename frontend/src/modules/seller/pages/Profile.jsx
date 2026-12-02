@@ -1,4 +1,9 @@
 import React, { useState, useEffect } from "react";
+import { Link } from "react-router-dom";
+// [MOVED - store hours] StoreHoursManager now lives on the "Store Timing &
+// Holidays" page (/seller/store-timing). To show it here again, uncomment this
+// import and the block marked "[MOVED - store hours]" below.
+// import StoreHoursManager from "../components/StoreHoursManager";
 import { motion } from "framer-motion";
 import {
   User,
@@ -23,7 +28,6 @@ import { toast } from "sonner";
 import Card from "@shared/components/ui/Card";
 import Button from "@shared/components/ui/Button";
 import MapPicker from "../../../shared/components/MapPicker";
-import StoreHoursManager from "../components/StoreHoursManager";
 
 const SellerProfile = () => {
   const { logout } = useAuth();
@@ -546,9 +550,23 @@ const SellerProfile = () => {
           </div>
         </div>
 
-        {/* Store Operating Hours & Schedule Manager */}
+        {/* [MOVED - store hours] was:
         <div className="mt-8">
           <StoreHoursManager />
+        </div>
+        */}
+        {/* Store hours + holidays moved to their own page */}
+        <div className="mt-8 rounded-2xl border border-slate-200 bg-white p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <p className="text-base font-bold text-slate-900">Store timing & holidays</p>
+            <p className="text-xs text-slate-500">Set opening hours and the days your shop is closed.</p>
+          </div>
+          <Link
+            to="/seller/store-timing"
+            className="inline-flex items-center justify-center px-4 py-2 rounded-xl bg-primary text-white text-sm font-bold"
+          >
+            Open
+          </Link>
         </div>
 
         {/* Danger Zone: Account Deletion */}

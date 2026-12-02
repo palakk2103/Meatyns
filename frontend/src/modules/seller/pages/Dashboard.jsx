@@ -141,10 +141,14 @@ const Dashboard = () => {
 
   const quickActions = [
     {
-      title: "Add New Product",
-      description: "List a new item in your store",
+      // [DISABLED - seller product editing] was:
+      // title: "Add New Product",
+      // description: "List a new item in your store",
+      // path: "/seller/products/add",
+      title: "Product ON / OFF",
+      description: "Switch items you can't supply OFF",
       icon: Plus,
-      path: "/seller/products/add",
+      path: "/seller/products",
       variant: "primary", // dark bg, white text
     },
     {

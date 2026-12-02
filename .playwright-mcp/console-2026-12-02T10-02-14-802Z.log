@@ -1,0 +1,48 @@
+[     291ms] [INFO] %cDownload the React DevTools for a better development experience: https://react.dev/link/react-devtools font-weight:bold @ http://localhost:5199/node_modules/.vite/deps/react-dom_client.js?v=707a6b01:20103
+[     468ms] [ERROR] Failed to load resource: the server responded with a status of 401 (Unauthorized) @ http://localhost:7100/api/customer/refresh:1
+[    5560ms] [INFO] %cDownload the React DevTools for a better development experience: https://react.dev/link/react-devtools font-weight:bold @ http://localhost:5199/node_modules/.vite/deps/react-dom_client.js?v=707a6b01:20103
+[    5646ms] [ERROR] Failed to load resource: the server responded with a status of 401 (Unauthorized) @ http://localhost:7100/api/customer/refresh:1
+[    8430ms] [LOG] [CategoryProductsPage] Component mounted - v1.0.2 diagnostics active @ http://localhost:5199/src/modules/customer/pages/CategoryProductsPage.jsx:76
+[    8431ms] [LOG] [CategoryProductsPage] fetchData [seq=1] started. Coordinates: 16.7 74.24 CatId: 6b0fec7699ae356fd10dfdfc @ http://localhost:5199/src/modules/customer/pages/CategoryProductsPage.jsx:91
+[    8432ms] [LOG] [CategoryProductsPage] Component mounted - v1.0.2 diagnostics active @ http://localhost:5199/src/modules/customer/pages/CategoryProductsPage.jsx:76
+[    8432ms] [LOG] [CategoryProductsPage] fetchData [seq=2] started. Coordinates: 16.7 74.24 CatId: 6b0fec7699ae356fd10dfdfc @ http://localhost:5199/src/modules/customer/pages/CategoryProductsPage.jsx:91
+[    8432ms] [LOG] [CategoryProductsPage] fetchData [seq=1] categories API success: true @ http://localhost:5199/src/modules/customer/pages/CategoryProductsPage.jsx:95
+[    8432ms] [LOG] [CategoryProductsPage] fetchData [seq=1] aborted (stale request) @ http://localhost:5199/src/modules/customer/pages/CategoryProductsPage.jsx:97
+[    8432ms] [LOG] [CategoryProductsPage] fetchData [seq=2] categories API success: true @ http://localhost:5199/src/modules/customer/pages/CategoryProductsPage.jsx:95
+[    8432ms] [LOG] [CategoryProductsPage] fetchData [seq=2] total tree headers: 1 @ http://localhost:5199/src/modules/customer/pages/CategoryProductsPage.jsx:105
+[    8433ms] [LOG] [CategoryProductsPage] fetchData [seq=2] matched Category: Chicken Cuts Type: subcategory ParentHeader: Meat @ http://localhost:5199/src/modules/customer/pages/CategoryProductsPage.jsx:142
+[    8433ms] [LOG] [CategoryProductsPage] fetchData [seq=2] requesting products with params: {lat: 16.7, lng: 74.24, limit: 1000, headerId: 6b0fec7699ae356fd10dfdf0} @ http://localhost:5199/src/modules/customer/pages/CategoryProductsPage.jsx:181
+[    8505ms] [LOG] [CategoryProductsPage] fetchData [seq=2] products API success: true @ http://localhost:5199/src/modules/customer/pages/CategoryProductsPage.jsx:183
+[    8505ms] [LOG] [CategoryProductsPage] fetchData [seq=2] retrieved products count: 4 @ http://localhost:5199/src/modules/customer/pages/CategoryProductsPage.jsx:191
+[    8505ms] [LOG] [CategoryProductsPage] fetchData [seq=2] completed. isLoading set to false @ http://localhost:5199/src/modules/customer/pages/CategoryProductsPage.jsx:213
+[   41230ms] [INFO] %cDownload the React DevTools for a better development experience: https://react.dev/link/react-devtools font-weight:bold @ http://localhost:5199/node_modules/.vite/deps/react-dom_client.js?v=707a6b01:20103
+[   41321ms] [ERROR] Failed to load resource: the server responded with a status of 401 (Unauthorized) @ http://localhost:7100/api/customer/refresh:1
+[   41592ms] [LOG] [CategoryProductsPage] Component mounted - v1.0.2 diagnostics active @ http://localhost:5199/src/modules/customer/pages/CategoryProductsPage.jsx:76
+[   41593ms] [LOG] [CategoryProductsPage] fetchData [seq=1] started. Coordinates: 16.7 74.24 CatId: 6b0fec7699ae356fd10dfdfc @ http://localhost:5199/src/modules/customer/pages/CategoryProductsPage.jsx:91
+[   41595ms] [LOG] [CategoryProductsPage] Component mounted - v1.0.2 diagnostics active @ http://localhost:5199/src/modules/customer/pages/CategoryProductsPage.jsx:76
+[   41595ms] [LOG] [CategoryProductsPage] fetchData [seq=2] started. Coordinates: 16.7 74.24 CatId: 6b0fec7699ae356fd10dfdfc @ http://localhost:5199/src/modules/customer/pages/CategoryProductsPage.jsx:91
+[   41630ms] [LOG] [CategoryProductsPage] fetchData [seq=1] categories API success: true @ http://localhost:5199/src/modules/customer/pages/CategoryProductsPage.jsx:95
+[   41630ms] [LOG] [CategoryProductsPage] fetchData [seq=1] aborted (stale request) @ http://localhost:5199/src/modules/customer/pages/CategoryProductsPage.jsx:97
+[   41630ms] [LOG] [CategoryProductsPage] fetchData [seq=2] categories API success: true @ http://localhost:5199/src/modules/customer/pages/CategoryProductsPage.jsx:95
+[   41630ms] [LOG] [CategoryProductsPage] fetchData [seq=2] total tree headers: 1 @ http://localhost:5199/src/modules/customer/pages/CategoryProductsPage.jsx:105
+[   41630ms] [LOG] [CategoryProductsPage] fetchData [seq=2] matched Category: Chicken Cuts Type: subcategory ParentHeader: Meat @ http://localhost:5199/src/modules/customer/pages/CategoryProductsPage.jsx:142
+[   41630ms] [LOG] [CategoryProductsPage] fetchData [seq=2] requesting products with params: {lat: 16.7, lng: 74.24, limit: 1000, headerId: 6b0fec7699ae356fd10dfdf0} @ http://localhost:5199/src/modules/customer/pages/CategoryProductsPage.jsx:181
+[   41713ms] [LOG] [CategoryProductsPage] fetchData [seq=2] products API success: true @ http://localhost:5199/src/modules/customer/pages/CategoryProductsPage.jsx:183
+[   41713ms] [LOG] [CategoryProductsPage] fetchData [seq=2] retrieved products count: 4 @ http://localhost:5199/src/modules/customer/pages/CategoryProductsPage.jsx:191
+[   41713ms] [LOG] [CategoryProductsPage] fetchData [seq=2] completed. isLoading set to false @ http://localhost:5199/src/modules/customer/pages/CategoryProductsPage.jsx:213
+[   67407ms] [INFO] %cDownload the React DevTools for a better development experience: https://react.dev/link/react-devtools font-weight:bold @ http://localhost:5199/node_modules/.vite/deps/react-dom_client.js?v=707a6b01:20103
+[   67494ms] [ERROR] Failed to load resource: the server responded with a status of 401 (Unauthorized) @ http://localhost:7100/api/customer/refresh:1
+[   67765ms] [LOG] [CategoryProductsPage] Component mounted - v1.0.2 diagnostics active @ http://localhost:5199/src/modules/customer/pages/CategoryProductsPage.jsx:76
+[   67766ms] [LOG] [CategoryProductsPage] fetchData [seq=1] started. Coordinates: 16.7 74.24 CatId: 6b0fec7699ae356fd10dfdfc @ http://localhost:5199/src/modules/customer/pages/CategoryProductsPage.jsx:91
+[   67769ms] [LOG] [CategoryProductsPage] Component mounted - v1.0.2 diagnostics active @ http://localhost:5199/src/modules/customer/pages/CategoryProductsPage.jsx:76
+[   67770ms] [LOG] [CategoryProductsPage] fetchData [seq=2] started. Coordinates: 16.7 74.24 CatId: 6b0fec7699ae356fd10dfdfc @ http://localhost:5199/src/modules/customer/pages/CategoryProductsPage.jsx:91
+[   67803ms] [LOG] [CategoryProductsPage] fetchData [seq=1] categories API success: true @ http://localhost:5199/src/modules/customer/pages/CategoryProductsPage.jsx:95
+[   67803ms] [LOG] [CategoryProductsPage] fetchData [seq=1] aborted (stale request) @ http://localhost:5199/src/modules/customer/pages/CategoryProductsPage.jsx:97
+[   67803ms] [LOG] [CategoryProductsPage] fetchData [seq=2] categories API success: true @ http://localhost:5199/src/modules/customer/pages/CategoryProductsPage.jsx:95
+[   67803ms] [LOG] [CategoryProductsPage] fetchData [seq=2] total tree headers: 1 @ http://localhost:5199/src/modules/customer/pages/CategoryProductsPage.jsx:105
+[   67803ms] [LOG] [CategoryProductsPage] fetchData [seq=2] matched Category: Chicken Cuts Type: subcategory ParentHeader: Meat @ http://localhost:5199/src/modules/customer/pages/CategoryProductsPage.jsx:142
+[   67803ms] [LOG] [CategoryProductsPage] fetchData [seq=2] requesting products with params: {lat: 16.7, lng: 74.24, limit: 1000, headerId: 6b0fec7699ae356fd10dfdf0} @ http://localhost:5199/src/modules/customer/pages/CategoryProductsPage.jsx:181
+[   67862ms] [LOG] [CategoryProductsPage] fetchData [seq=2] products API success: true @ http://localhost:5199/src/modules/customer/pages/CategoryProductsPage.jsx:183
+[   67862ms] [LOG] [CategoryProductsPage] fetchData [seq=2] retrieved products count: 4 @ http://localhost:5199/src/modules/customer/pages/CategoryProductsPage.jsx:191
+[   67862ms] [LOG] [CategoryProductsPage] fetchData [seq=2] completed. isLoading set to false @ http://localhost:5199/src/modules/customer/pages/CategoryProductsPage.jsx:213
+[   71598ms] [ERROR] Invalid DOM property `%s`. Did you mean `%s`? fetchpriority fetchPriority @ http://localhost:5199/node_modules/.vite/deps/react-dom_client.js?v=707a6b01:2397

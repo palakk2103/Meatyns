@@ -6,10 +6,20 @@ import Transaction from "../models/transaction.js";
 import { handleResponse, calculateDistance } from "../utils/helper.js";
 import mongoose from "mongoose";
 import { invalidateSellerName } from "../services/entityNameCache.js";
-import { getSellerCurrentOpenStatus } from "../services/storeStatusService.js";
+import {
+  getSellerCurrentOpenStatus,
+  getSellerStoreStatus,
+  istToday,
+} from "../services/storeStatusService.js";
 import { debitWallet, getOrCreateWallet } from "../services/finance/walletService.js";
 import { LEDGER_TRANSACTION_TYPE, OWNER_TYPE } from "../constants/finance.js";
 import { roundCurrency } from "../utils/money.js";
+import { buildKey, invalidate } from "../services/cacheService.js";
+
+// Product lists carry each store's open/closed flag, so drop them when a
+// store's calendar changes.
+const dropProductListCache = () =>
+  invalidate(buildKey("catalog", "productList", "*")).catch(() => {});
 
 /* ===============================
    GET NEARBY SELLERS
@@ -244,6 +254,7 @@ export const getSellerProfile = async (req, res) => {
     }
     const sellerObj = seller.toObject();
     sellerObj.isStoreOpen = getSellerCurrentOpenStatus(seller);
+    sellerObj.storeStatus = getSellerStoreStatus(seller);
 
     return handleResponse(
       res,
@@ -384,6 +395,7 @@ export const updateStoreHours = async (req, res) => {
     }
 
     await seller.save();
+    await dropProductListCache();
     const isStoreOpen = getSellerCurrentOpenStatus(seller);
 
     return handleResponse(
@@ -396,6 +408,61 @@ export const updateStoreHours = async (req, res) => {
         isStoreOpen,
       },
     );
+  } catch (error) {
+    return handleResponse(res, 500, error.message);
+  }
+};
+
+/* ===============================
+   STORE HOLIDAYS (specific closed dates)
+   PUT /seller/holidays  body: { holidays: [{ date: "YYYY-MM-DD", reason? }] }
+   Replaces the list. Past dates are dropped.
+================================ */
+const HOLIDAY_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const MAX_HOLIDAYS = 60;
+
+const isRealDate = (s) => {
+  if (!HOLIDAY_DATE_RE.test(String(s || ""))) return false;
+  const d = new Date(`${s}T00:00:00Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === s;
+};
+
+export const updateStoreHolidays = async (req, res) => {
+  try {
+    const seller = await Seller.findById(req.user.id);
+    if (!seller) {
+      return handleResponse(res, 404, "Seller not found");
+    }
+
+    const input = req.body?.holidays;
+    if (!Array.isArray(input)) {
+      return handleResponse(res, 400, "holidays must be a list");
+    }
+
+    const today = istToday();
+    const byDate = new Map();
+    for (const item of input) {
+      const date = String(item?.date || "").trim();
+      if (!isRealDate(date)) {
+        return handleResponse(res, 400, `Invalid date: ${date || "(empty)"}. Use YYYY-MM-DD`);
+      }
+      if (date < today) continue; // past holidays are not kept
+      byDate.set(date, { date, reason: String(item?.reason || "").trim().slice(0, 120) });
+    }
+    if (byDate.size > MAX_HOLIDAYS) {
+      return handleResponse(res, 400, `You can add at most ${MAX_HOLIDAYS} upcoming holidays`);
+    }
+
+    seller.holidays = [...byDate.values()].sort((a, b) => a.date.localeCompare(b.date));
+    await seller.save();
+    await dropProductListCache();
+
+    // Plain array: the response helper turns Mongoose arrays into objects.
+    return handleResponse(res, 200, "Holidays updated", {
+      holidays: seller.holidays.map((h) => ({ date: h.date, reason: h.reason || "" })),
+      isStoreOpen: getSellerCurrentOpenStatus(seller),
+      storeStatus: getSellerStoreStatus(seller),
+    });
   } catch (error) {
     return handleResponse(res, 500, error.message);
   }

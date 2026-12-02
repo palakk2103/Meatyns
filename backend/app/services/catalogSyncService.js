@@ -3,6 +3,7 @@ import Seller from "../models/seller.js";
 import { buildKey, invalidate, delPattern } from "./cacheService.js";
 import { enqueueProductIndex } from "./searchSyncService.js";
 import logger from "./logger.js";
+import { applyCityPriceToProduct, findCityPrice } from "./cityPricingService.js";
 
 /**
  * Business rule: every approved store sells the full Meatyns catalogue.
@@ -16,8 +17,12 @@ import logger from "./logger.js";
 
 const normalizeName = (name) => String(name || "").trim().toLowerCase();
 
-// Fields that must never be copied from the template.
-const OMIT_FIELDS = new Set(["_id", "__v", "createdAt", "updatedAt", "sellerId", "slug", "sku"]);
+// Fields that must never be copied from the template. Stock belongs to the
+// store (admin sets it per store), so a new copy starts at 0.
+const OMIT_FIELDS = new Set([
+  "_id", "__v", "createdAt", "updatedAt", "sellerId", "slug", "sku",
+  "stock", "isAvailable", "priceOverride",
+]);
 
 const sellerSuffix = (sellerId) => String(sellerId).slice(-6);
 
@@ -45,13 +50,16 @@ async function uniqueVariantSku(base, taken) {
 }
 
 // New slug/SKUs = template value + this store's suffix (made unique).
-async function buildCopy(template, sellerId) {
+async function buildCopy(template, sellerId, sellerCity = "") {
   const suffix = sellerSuffix(sellerId);
   const copy = {};
   for (const [key, value] of Object.entries(template)) {
     if (!OMIT_FIELDS.has(key)) copy[key] = value;
   }
   copy.sellerId = sellerId;
+  copy.stock = 0;
+  copy.isAvailable = true;
+  copy.priceOverride = false;
   copy.slug = await uniqueValue("slug", `${template.slug}-${suffix}`);
   copy.sku = await uniqueValue("sku", `${template.sku || template.slug}-${suffix}`);
 
@@ -65,9 +73,12 @@ async function buildCopy(template, sellerId) {
         variant?.sku && variant.sku === template.sku
           ? copy.sku
           : await uniqueVariantSku(`${variant?.sku || copy.sku}-${suffix}`, taken);
-      copy.variants.push({ ...rest, sku });
+      copy.variants.push({ ...rest, sku, stock: 0, isAvailable: true });
     }
   }
+  // A store in a city with an admin-set price starts on that price.
+  const cityPrice = await findCityPrice(template.name, sellerCity);
+  if (cityPrice) applyCityPriceToProduct(copy, cityPrice);
   return copy;
 }
 
@@ -127,10 +138,11 @@ export async function syncCatalogToSeller(sellerId, { dryRun = false, templates 
     return { sellerId: String(sellerId), missing: missing.map((t) => t.name), created: 0 };
   }
 
+  const seller = await Seller.findById(sellerId).select("city").lean();
   const copies = [];
   for (const template of missing) {
     // eslint-disable-next-line no-await-in-loop
-    copies.push(await buildCopy(template, sellerId));
+    copies.push(await buildCopy(template, sellerId, seller?.city || ""));
   }
   const created = await insertCopies(copies);
   if (!templates) await invalidateCatalogCaches();

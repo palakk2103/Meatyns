@@ -23,6 +23,7 @@ import TrustFeaturesBanner from "./TrustFeaturesBanner";
 import QuickCategoryRow from "./QuickCategoryRow";
 import GalleryPreviewSection from "../gallery/GalleryPreviewSection";
 import { getDefaultVariantDisplay } from "../../utils/variantDisplay";
+import { ARRIVING_SHORTLY, isProductBuyable } from "@shared/utils/productAvailability";
 
 const DesktopHomeContent = ({ products = [], categories = [], heroConfig }) => {
   const servingOutlet = useServingOutlet();
@@ -431,6 +432,19 @@ const DesktopHomeContent = ({ products = [], categories = [], heroConfig }) => {
             </div>
           </div>
 
+          {deal.raw?.isStoreOpen === false ||
+          deal.raw?.sellerId?.isStoreOpen === false ||
+          !isProductBuyable(deal.raw || deal) ? (
+            <button
+              type="button"
+              disabled
+              className="w-full py-2.5 px-3 rounded-xl bg-slate-100 text-slate-500 text-xs font-semibold border border-slate-200 cursor-not-allowed"
+            >
+              {deal.raw?.isStoreOpen === false || deal.raw?.sellerId?.isStoreOpen === false
+                ? "Store Closed"
+                : ARRIVING_SHORTLY}
+            </button>
+          ) : (
           <button
             type="button"
             onClick={() => handleAddToCart(deal)}
@@ -438,6 +452,7 @@ const DesktopHomeContent = ({ products = [], categories = [], heroConfig }) => {
           >
             <span>Add to Cart</span>
           </button>
+          )}
         </div>
         )}
 

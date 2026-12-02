@@ -52,7 +52,7 @@ export function groupHydratedItemsBySeller(hydratedItems = []) {
 
 async function computeDistanceKmForSeller({ sellerId, addressLocation, session = null, isSelectedSeller = false }) {
   const query = Seller.findById(sellerId)
-    .select("location serviceRadius shopName city address locality pincode isOnline isManualOverride adminClosed storeHours isActive applicationStatus")
+    .select("location serviceRadius shopName city address locality pincode isOnline isManualOverride adminClosed storeHours holidays isActive applicationStatus")
     .lean();
   if (session) query.session(session);
   const seller = await query;

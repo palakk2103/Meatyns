@@ -1,0 +1,93 @@
+[    1294ms] [INFO] %cDownload the React DevTools for a better development experience: https://react.dev/link/react-devtools font-weight:bold @ http://localhost:5199/node_modules/.vite/deps/react-dom_client.js?v=707a6b01:20103
+[    1397ms] [LOG] [orderSocket] Creating new Socket.IO connection to: http://localhost:7100 @ http://localhost:5199/src/core/services/orderSocket.js:36
+[    1506ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://localhost:7100/api/admin/profile:1
+[    1508ms] [ERROR] Failed to fetch profile: AxiosError: Request failed with status code 404
+    at settle (http://localhost:5199/node_modules/.vite/deps/axios.js?v=707a6b01:1281:12)
+    at XMLHttpRequest.onloadend (http://localhost:5199/node_modules/.vite/deps/axios.js?v=707a6b01:1638:7)
+    at Axios.request (http://localhost:5199/node_modules/.vite/deps/axios.js?v=707a6b01:2255:41) @ http://localhost:5199/src/core/context/AuthContext.jsx:174
+[    1510ms] [ERROR] Failed to fetch profile: AxiosError: Request failed with status code 404
+    at settle (http://localhost:5199/node_modules/.vite/deps/axios.js?v=707a6b01:1281:12)
+    at XMLHttpRequest.onloadend (http://localhost:5199/node_modules/.vite/deps/axios.js?v=707a6b01:1638:7)
+    at Axios.request (http://localhost:5199/node_modules/.vite/deps/axios.js?v=707a6b01:2255:41) @ http://localhost:5199/src/core/context/AuthContext.jsx:174
+[    1540ms] [LOG] [orderSocket] Socket connected, ID: Xz9mpS3Hp4vjQ-AMAAAB @ http://localhost:5199/src/core/services/orderSocket.js:49
+[    2070ms] [ERROR] Failed to load resource: the server responded with a status of 401 (Unauthorized) @ http://localhost:7100/api/notifications:1
+[    2071ms] [ERROR] Notif Fetch Error: AxiosError: Request failed with status code 401
+    at settle (http://localhost:5199/node_modules/.vite/deps/axios.js?v=707a6b01:1281:12)
+    at XMLHttpRequest.onloadend (http://localhost:5199/node_modules/.vite/deps/axios.js?v=707a6b01:1638:7)
+    at Axios.request (http://localhost:5199/node_modules/.vite/deps/axios.js?v=707a6b01:2255:41)
+    at async http://localhost:5199/src/shared/layout/Topbar.jsx:75:74 @ http://localhost:5199/src/shared/layout/Topbar.jsx:81
+[    2072ms] [ERROR] Failed to load resource: the server responded with a status of 401 (Unauthorized) @ http://localhost:7100/api/notifications:1
+[    2073ms] [ERROR] Notif Fetch Error: AxiosError: Request failed with status code 401
+    at settle (http://localhost:5199/node_modules/.vite/deps/axios.js?v=707a6b01:1281:12)
+    at XMLHttpRequest.onloadend (http://localhost:5199/node_modules/.vite/deps/axios.js?v=707a6b01:1638:7)
+    at Axios.request (http://localhost:5199/node_modules/.vite/deps/axios.js?v=707a6b01:2255:41)
+    at async http://localhost:5199/src/shared/layout/Topbar.jsx:75:74 @ http://localhost:5199/src/shared/layout/Topbar.jsx:81
+[    2259ms] [ERROR] Failed to load resource: the server responded with a status of 401 (Unauthorized) @ http://localhost:7100/api/cart:1
+[    2260ms] [ERROR] Failed to fetch cart from backend AxiosError: Request failed with status code 401
+    at settle (http://localhost:5199/node_modules/.vite/deps/axios.js?v=707a6b01:1281:12)
+    at XMLHttpRequest.onloadend (http://localhost:5199/node_modules/.vite/deps/axios.js?v=707a6b01:1638:7)
+    at Axios.request (http://localhost:5199/node_modules/.vite/deps/axios.js?v=707a6b01:2255:41) @ http://localhost:5199/src/modules/customer/context/CartContext.jsx?t=1796202202943:162
+[    2260ms] [ERROR] Failed to fetch cart from backend AxiosError: Request failed with status code 401
+    at settle (http://localhost:5199/node_modules/.vite/deps/axios.js?v=707a6b01:1281:12)
+    at XMLHttpRequest.onloadend (http://localhost:5199/node_modules/.vite/deps/axios.js?v=707a6b01:1638:7)
+    at Axios.request (http://localhost:5199/node_modules/.vite/deps/axios.js?v=707a6b01:2255:41) @ http://localhost:5199/src/modules/customer/context/CartContext.jsx?t=1796202202943:162
+[    2261ms] [ERROR] Failed to load resource: the server responded with a status of 401 (Unauthorized) @ http://localhost:7100/api/wishlist?idsOnly=true:1
+[    2264ms] [ERROR] Failed to fetch wishlist from backend AxiosError: Request failed with status code 401
+    at settle (http://localhost:5199/node_modules/.vite/deps/axios.js?v=707a6b01:1281:12)
+    at XMLHttpRequest.onloadend (http://localhost:5199/node_modules/.vite/deps/axios.js?v=707a6b01:1638:7)
+    at Axios.request (http://localhost:5199/node_modules/.vite/deps/axios.js?v=707a6b01:2255:41) @ http://localhost:5199/src/modules/customer/context/WishlistContext.jsx:46
+[    2265ms] [ERROR] Failed to fetch wishlist from backend AxiosError: Request failed with status code 401
+    at settle (http://localhost:5199/node_modules/.vite/deps/axios.js?v=707a6b01:1281:12)
+    at XMLHttpRequest.onloadend (http://localhost:5199/node_modules/.vite/deps/axios.js?v=707a6b01:1638:7)
+    at Axios.request (http://localhost:5199/node_modules/.vite/deps/axios.js?v=707a6b01:2255:41) @ http://localhost:5199/src/modules/customer/context/WishlistContext.jsx:46
+[   44820ms] [INFO] %cDownload the React DevTools for a better development experience: https://react.dev/link/react-devtools font-weight:bold @ http://localhost:5199/node_modules/.vite/deps/react-dom_client.js?v=707a6b01:20103
+[   44889ms] [LOG] [orderSocket] Creating new Socket.IO connection to: http://localhost:7100 @ http://localhost:5199/src/core/services/orderSocket.js:36
+[   44952ms] [LOG] [orderSocket] Socket connected, ID: Owls8Qlv2nMkmhXZAAAD @ http://localhost:5199/src/core/services/orderSocket.js:49
+[   44985ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://localhost:7100/api/admin/profile:1
+[   44988ms] [ERROR] Failed to fetch profile: AxiosError: Request failed with status code 404
+    at settle (http://localhost:5199/node_modules/.vite/deps/axios.js?v=707a6b01:1281:12)
+    at XMLHttpRequest.onloadend (http://localhost:5199/node_modules/.vite/deps/axios.js?v=707a6b01:1638:7)
+    at Axios.request (http://localhost:5199/node_modules/.vite/deps/axios.js?v=707a6b01:2255:41) @ http://localhost:5199/src/core/context/AuthContext.jsx:174
+[   44988ms] [ERROR] Failed to fetch profile: AxiosError: Request failed with status code 404
+    at settle (http://localhost:5199/node_modules/.vite/deps/axios.js?v=707a6b01:1281:12)
+    at XMLHttpRequest.onloadend (http://localhost:5199/node_modules/.vite/deps/axios.js?v=707a6b01:1638:7)
+    at Axios.request (http://localhost:5199/node_modules/.vite/deps/axios.js?v=707a6b01:2255:41) @ http://localhost:5199/src/core/context/AuthContext.jsx:174
+[   45368ms] [ERROR] Failed to load resource: the server responded with a status of 401 (Unauthorized) @ http://localhost:7100/api/notifications:1
+[   45369ms] [ERROR] Notif Fetch Error: AxiosError: Request failed with status code 401
+    at settle (http://localhost:5199/node_modules/.vite/deps/axios.js?v=707a6b01:1281:12)
+    at XMLHttpRequest.onloadend (http://localhost:5199/node_modules/.vite/deps/axios.js?v=707a6b01:1638:7)
+    at Axios.request (http://localhost:5199/node_modules/.vite/deps/axios.js?v=707a6b01:2255:41)
+    at async http://localhost:5199/src/shared/layout/Topbar.jsx:75:74 @ http://localhost:5199/src/shared/layout/Topbar.jsx:81
+[   45369ms] [ERROR] Failed to load resource: the server responded with a status of 401 (Unauthorized) @ http://localhost:7100/api/notifications:1
+[   45369ms] [ERROR] Notif Fetch Error: AxiosError: Request failed with status code 401
+    at settle (http://localhost:5199/node_modules/.vite/deps/axios.js?v=707a6b01:1281:12)
+    at XMLHttpRequest.onloadend (http://localhost:5199/node_modules/.vite/deps/axios.js?v=707a6b01:1638:7)
+    at Axios.request (http://localhost:5199/node_modules/.vite/deps/axios.js?v=707a6b01:2255:41)
+    at async http://localhost:5199/src/shared/layout/Topbar.jsx:75:74 @ http://localhost:5199/src/shared/layout/Topbar.jsx:81
+[   45456ms] [WARNING] Geolocation permission has been blocked as the user has ignored the permission prompt several times. This can be reset in Page Info which can be accessed by clicking the tune icon next to the URL. See https://www.chromestatus.com/feature/6443143280984064 for more information. @ http://localhost:5199/:1
+[   45501ms] [ERROR] Failed to load resource: the server responded with a status of 401 (Unauthorized) @ http://localhost:7100/api/cart:1
+[   45501ms] [ERROR] Failed to fetch cart from backend AxiosError: Request failed with status code 401
+    at settle (http://localhost:5199/node_modules/.vite/deps/axios.js?v=707a6b01:1281:12)
+    at XMLHttpRequest.onloadend (http://localhost:5199/node_modules/.vite/deps/axios.js?v=707a6b01:1638:7)
+    at Axios.request (http://localhost:5199/node_modules/.vite/deps/axios.js?v=707a6b01:2255:41) @ http://localhost:5199/src/modules/customer/context/CartContext.jsx?t=1796202202943:162
+[   45502ms] [ERROR] Failed to fetch cart from backend AxiosError: Request failed with status code 401
+    at settle (http://localhost:5199/node_modules/.vite/deps/axios.js?v=707a6b01:1281:12)
+    at XMLHttpRequest.onloadend (http://localhost:5199/node_modules/.vite/deps/axios.js?v=707a6b01:1638:7)
+    at Axios.request (http://localhost:5199/node_modules/.vite/deps/axios.js?v=707a6b01:2255:41) @ http://localhost:5199/src/modules/customer/context/CartContext.jsx?t=1796202202943:162
+[   45505ms] [ERROR] Failed to load resource: the server responded with a status of 401 (Unauthorized) @ http://localhost:7100/api/wishlist?idsOnly=true:1
+[   45505ms] [ERROR] Failed to fetch wishlist from backend AxiosError: Request failed with status code 401
+    at settle (http://localhost:5199/node_modules/.vite/deps/axios.js?v=707a6b01:1281:12)
+    at XMLHttpRequest.onloadend (http://localhost:5199/node_modules/.vite/deps/axios.js?v=707a6b01:1638:7)
+    at Axios.request (http://localhost:5199/node_modules/.vite/deps/axios.js?v=707a6b01:2255:41) @ http://localhost:5199/src/modules/customer/context/WishlistContext.jsx:46
+[   45506ms] [ERROR] Failed to fetch wishlist from backend AxiosError: Request failed with status code 401
+    at settle (http://localhost:5199/node_modules/.vite/deps/axios.js?v=707a6b01:1281:12)
+    at XMLHttpRequest.onloadend (http://localhost:5199/node_modules/.vite/deps/axios.js?v=707a6b01:1638:7)
+    at Axios.request (http://localhost:5199/node_modules/.vite/deps/axios.js?v=707a6b01:2255:41) @ http://localhost:5199/src/modules/customer/context/WishlistContext.jsx:46
+[   58644ms] [INFO] %cDownload the React DevTools for a better development experience: https://react.dev/link/react-devtools font-weight:bold @ http://localhost:5199/node_modules/.vite/deps/react-dom_client.js?v=707a6b01:20103
+[   58999ms] [VERBOSE] [DOM] Input elements should have autocomplete attributes (suggested: "username"): (More info: https://goo.gl/9p2vKq) %o @ http://localhost:5199/admin/auth:1
+[   62257ms] [LOG] [orderSocket] Creating new Socket.IO connection to: http://localhost:7100 @ http://localhost:5199/src/core/services/orderSocket.js:36
+[   62327ms] [LOG] [orderSocket] Socket connected, ID: gsTKZeDnFxk2cBoxAAAF @ http://localhost:5199/src/core/services/orderSocket.js:49
+[   65782ms] [INFO] %cDownload the React DevTools for a better development experience: https://react.dev/link/react-devtools font-weight:bold @ http://localhost:5199/node_modules/.vite/deps/react-dom_client.js?v=707a6b01:20103
+[   65861ms] [LOG] [orderSocket] Creating new Socket.IO connection to: http://localhost:7100 @ http://localhost:5199/src/core/services/orderSocket.js:36
+[   65942ms] [LOG] [orderSocket] Socket connected, ID: Hcxl-BaWFTr2eMiyAAAH @ http://localhost:5199/src/core/services/orderSocket.js:49
+[  109875ms] [WARNING] [push] Deferred registration failed: Notification permission not granted @ http://localhost:5199/src/core/context/AuthContext.jsx:150

@@ -22,7 +22,7 @@ const DEFAULT_SCHEDULE = DAYS.map((day) => ({
   isOpen: true,
 }));
 
-const StoreHoursManager = () => {
+const StoreHoursManager = ({ onSaved }) => {
   const [enabled, setEnabled] = useState(false);
   const [schedule, setSchedule] = useState(DEFAULT_SCHEDULE);
   const [isManualOverride, setIsManualOverride] = useState(false);
@@ -81,6 +81,7 @@ const StoreHoursManager = () => {
       if (res.data.success) {
         toast.success(resetOverride ? "Auto-schedule updated & Manual Override reset!" : "Store operating hours saved successfully!");
         fetchStoreHours();
+        onSaved?.();
       }
     } catch (err) {
       toast.error(err?.response?.data?.message || "Failed to save operating hours");

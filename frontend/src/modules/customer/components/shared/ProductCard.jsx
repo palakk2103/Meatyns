@@ -8,6 +8,7 @@ import { useCart } from "../../context/CartContext";
 import { useToast } from "@shared/components/ui/Toast";
 import { useCartAnimation } from "../../context/CartAnimationContext";
 import { applyCloudinaryTransform } from "@/core/utils/imageUtils";
+import { ARRIVING_SHORTLY, isProductBuyable, isVariantBuyable } from "@shared/utils/productAvailability";
 
 import { motion, AnimatePresence } from "framer-motion";
 import { Clock } from "lucide-react";
@@ -54,7 +55,14 @@ const ProductCard = React.memo(
         return effective === displayed || mrp === displayed;
       };
 
-      const picked = variants.find(matchesDisplayedPrice) || variants[0];
+      // Prefer the variant whose price the card shows, but never one that is
+      // switched off / sold out when another can be bought.
+      const buyable = variants.filter((v) => isVariantBuyable(product, v));
+      const picked =
+        buyable.find(matchesDisplayedPrice) ||
+        buyable[0] ||
+        variants.find(matchesDisplayedPrice) ||
+        variants[0];
       const key = String(picked?.sku || picked?.name || "").trim();
       return {
         key,
@@ -79,6 +87,7 @@ const ProductCard = React.memo(
     const quantity = cartItem ? (Number(cartItem.quantity) || 0) : 0;
     const isWishlisted = isInWishlist(productId);
     const isStoreClosed = product?.isStoreOpen === false || product?.sellerId?.isStoreOpen === false;
+    const isArrivingShortly = !isProductBuyable(product);
 
     const isScheduleClosed = React.useMemo(() => {
       if (!product?.isScheduled) return false;
@@ -306,6 +315,13 @@ const ProductCard = React.memo(
                 >
                   Store Closed
                 </button>
+              ) : isArrivingShortly ? (
+                <button
+                  disabled
+                  className="w-full h-6.5 sm:h-8 py-0.5 sm:py-1 px-1.5 sm:px-2 rounded-lg sm:rounded-xl bg-slate-100 text-slate-500 text-[9.5px] sm:text-[11px] font-semibold cursor-not-allowed border border-slate-200"
+                >
+                  {ARRIVING_SHORTLY}
+                </button>
               ) : isScheduleClosed ? (
                 <button
                   disabled
@@ -530,6 +546,17 @@ const ProductCard = React.memo(
                       : "px-3 py-1.5 text-[10px] sm:px-4 sm:py-2 sm:text-[11px]",
                   )}>
                   Closed
+                </button>
+              ) : isArrivingShortly ? (
+                <button
+                  disabled
+                  className={cn(
+                    "bg-slate-100 border-[1.5px] border-slate-200 text-slate-500 rounded-lg font-bold leading-tight cursor-not-allowed text-center",
+                    compact
+                      ? "px-1.5 py-1 text-[8.5px]"
+                      : "px-2 py-1.5 text-[9.5px] sm:px-3 sm:py-2 sm:text-[10.5px]",
+                  )}>
+                  {ARRIVING_SHORTLY}
                 </button>
               ) : quantity > 0 ? (
                 <div

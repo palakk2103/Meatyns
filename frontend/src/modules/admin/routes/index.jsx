@@ -26,6 +26,7 @@ import {
   Calendar,
   Gift,
   Images,
+  BarChart3,
 } from "lucide-react";
 import { useAuth } from "@core/context/AuthContext";
 
@@ -109,6 +110,10 @@ const CombosManagement = React.lazy(() => import("../pages/CombosManagement"));
 const DeliveryManagement = React.lazy(() => import("../pages/DeliveryManagement"));
 const GalleryManagement = React.lazy(() => import("../pages/GalleryManagement"));
 const DailyCarcassReport = React.lazy(() => import("../pages/DailyCarcassReport"));
+const StoreProducts = React.lazy(() => import("../pages/StoreProducts"));
+const CityPricing = React.lazy(() => import("../pages/CityPricing"));
+const StoreStatus = React.lazy(() => import("../pages/StoreStatus"));
+const SalesReport = React.lazy(() => import("../pages/SalesReport"));
 
 const navItems = [
   {
@@ -131,7 +136,20 @@ const navItems = [
       { label: "Sub-Categories", path: "/admin/categories/sub" },
     ],
   },
-  { label: "Products", path: "/admin/products", icon: Box, color: "amber", roles: ["super_admin", "admin", "inventory_manager"] },
+  {
+    label: "Products",
+    icon: Box,
+    color: "amber",
+    roles: ["super_admin", "admin", "inventory_manager"],
+    children: [
+      // end: true so "All Products" is not highlighted on /admin/products/new
+      { label: "All Products", path: "/admin/products", end: true },
+      { label: "Add Product", path: "/admin/products/new" },
+      { label: "Store Products (stock & ON/OFF)", path: "/admin/store-products" },
+      { label: "City Pricing", path: "/admin/city-pricing" },
+    ],
+  },
+  { label: "Sales Report", path: "/admin/sales-report", icon: BarChart3, color: "emerald", roles: ["super_admin", "admin", "inventory_manager", "order_manager"] },
   { label: "Daily Carcass Report", path: "/admin/daily-carcass", icon: ClipboardList, color: "rose", roles: ["super_admin", "admin", "inventory_manager"] },
   {
     label: "Marketing Tools",
@@ -197,6 +215,7 @@ const navItems = [
       { label: "Active Sellers", path: "/admin/sellers/active" },
       { label: "Waiting for Review", path: "/admin/sellers/pending" },
       { label: "Seller Locations", path: "/admin/seller-locations" },
+      { label: "Store Timing & Holidays", path: "/admin/store-status" },
     ],
   },
   {
@@ -320,7 +339,13 @@ const AdminRoutes = () => {
         <Route path="/categories/sub" element={<SubCategories />} />
         <Route path="/categories/hierarchy" element={<CategoryHierarchy />} />
         <Route path="/products" element={<ProductManagement />} />
+        {/* Sidebar "Add Product": same page with the Add Product form open */}
+        <Route path="/products/new" element={<ProductManagement startWithAdd />} />
         <Route path="/daily-carcass" element={<DailyCarcassReport />} />
+        <Route path="/store-products" element={<StoreProducts />} />
+        <Route path="/city-pricing" element={<CityPricing />} />
+        <Route path="/store-status" element={<StoreStatus />} />
+        <Route path="/sales-report" element={<SalesReport />} />
         <Route path="/sellers/active" element={<ActiveSellers />} />
         <Route path="/sellers/active/:id" element={<SellerDetail />} />
         <Route path="/support-tickets" element={<SupportTickets />} />

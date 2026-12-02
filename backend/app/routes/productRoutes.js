@@ -12,12 +12,24 @@ import {
     bulkCreateProducts,
     getLocationServiceability,
 } from "../controller/productController.js";
-import { adjustStock, getStockHistory } from "../controller/stockController.js";
+import {
+    getSellerAvailabilityList,
+    getAdminSellerProducts,
+    setProductAvailability,
+    setProductInventory,
+} from "../controller/productAvailabilityController.js";
+import { resetToCityPrice } from "../controller/cityPricingController.js";
+import { ADMIN_PERMISSIONS } from "../constants/rbac.js";
+// [DISABLED - seller stock] Sellers no longer change stock (admin sets it on
+// Store Products). To restore the seller stock page, uncomment this import and
+// the two routes marked "[DISABLED - seller stock]" below.
+// import { adjustStock, getStockHistory } from "../controller/stockController.js";
 import {
     verifyToken,
     allowRoles,
     optionalVerifyToken,
     requireApprovedSeller,
+    requireAdminPermission,
 } from "../middleware/authMiddleware.js";
 import multer from "multer";
 
@@ -32,8 +44,21 @@ router.get("/serviceability", getLocationServiceability);
 
 // Seller protected routes
 router.get("/seller/me", verifyToken, allowRoles("seller"), requireApprovedSeller, getSellerProducts);
-router.get("/stock-history", verifyToken, allowRoles("seller"), requireApprovedSeller, getStockHistory);
-router.post("/adjust-stock", verifyToken, allowRoles("seller"), requireApprovedSeller, adjustStock);
+// [DISABLED - seller stock] Sellers no longer see or change stock: only the
+// ON/OFF switches below. Uncomment to give sellers stock access again.
+// router.get("/stock-history", verifyToken, allowRoles("seller"), requireApprovedSeller, getStockHistory);
+// router.post("/adjust-stock", verifyToken, allowRoles("seller"), requireApprovedSeller, adjustStock);
+router.get("/seller/availability", verifyToken, allowRoles("seller"), requireApprovedSeller, getSellerAvailabilityList);
+const canViewStock = requireAdminPermission(
+    ADMIN_PERMISSIONS.STOCK_MANAGE,
+    ADMIN_PERMISSIONS.PRODUCTS_VIEW,
+    ADMIN_PERMISSIONS.PRODUCTS_MANAGE,
+);
+const canManageStock = requireAdminPermission(ADMIN_PERMISSIONS.STOCK_MANAGE, ADMIN_PERMISSIONS.PRODUCTS_MANAGE);
+router.get("/admin/seller/:sellerId", verifyToken, canViewStock, getAdminSellerProducts);
+router.patch("/:id/availability", verifyToken, allowRoles("seller", "admin"), requireApprovedSeller, setProductAvailability);
+router.patch("/:id/inventory", verifyToken, canManageStock, setProductInventory);
+router.post("/:id/reset-city-price", verifyToken, canManageStock, resetToCityPrice);
 router.get("/moderation", verifyToken, allowRoles("admin"), getModerationProducts);
 router.patch("/moderation/:id/approve", verifyToken, allowRoles("admin"), approveProduct);
 router.patch("/moderation/:id/reject", verifyToken, allowRoles("admin"), rejectProduct);
@@ -41,15 +66,15 @@ router.patch("/moderation/:id/reject", verifyToken, allowRoles("admin"), rejectP
 router.post(
     "/bulk",
     verifyToken,
-    allowRoles("seller", "admin"),
-    requireApprovedSeller,
+    // [DISABLED - seller product editing] was: allowRoles("seller", "admin"), requireApprovedSeller,
+    allowRoles("admin"),
     bulkCreateProducts
 );
 router.post(
     "/seller/bulk",
     verifyToken,
-    allowRoles("seller", "admin"),
-    requireApprovedSeller,
+    // [DISABLED - seller product editing] was: allowRoles("seller", "admin"), requireApprovedSeller,
+    allowRoles("admin"),
     bulkCreateProducts
 );
 
@@ -58,8 +83,8 @@ router.get("/:id", optionalVerifyToken, getProductById);
 router.post(
     "/",
     verifyToken,
-    allowRoles("seller", "admin"),
-    requireApprovedSeller,
+    // [DISABLED - seller product editing] was: allowRoles("seller", "admin"), requireApprovedSeller,
+    allowRoles("admin"),
     upload.any(),
     createProduct
 );
@@ -67,8 +92,8 @@ router.post(
 router.put(
     "/:id",
     verifyToken,
-    allowRoles("seller", "admin"),
-    requireApprovedSeller,
+    // [DISABLED - seller product editing] was: allowRoles("seller", "admin"), requireApprovedSeller,
+    allowRoles("admin"),
     upload.any(),
     updateProduct
 );
@@ -76,8 +101,8 @@ router.put(
 router.delete(
     "/:id",
     verifyToken,
-    allowRoles("seller", "admin"),
-    requireApprovedSeller,
+    // [DISABLED - seller product editing] was: allowRoles("seller", "admin"), requireApprovedSeller,
+    allowRoles("admin"),
     deleteProduct
 );
 

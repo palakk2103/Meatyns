@@ -1,7 +1,7 @@
 import { normalizeServiceRadiusKm } from "../customerVisibilityService.js";
 import Seller from "../../models/seller.js";
 import Order from "../../models/order.js";
-import { getSellerCurrentOpenStatus } from "../storeStatusService.js";
+import { getSellerCurrentOpenStatus, getSellerStoreStatus, istToday } from "../storeStatusService.js";
 import Product from "../../models/product.js";
 import {
   computeMapBounds,
@@ -61,7 +61,7 @@ export async function getSellerLocationsData({
   const baseQuery = filters.length ? { $and: filters } : {};
   const sellers = await Seller.find(baseQuery)
     .select(
-      "_id name shopName email phone category address location serviceRadius isActive isVerified isOnline isManualOverride adminClosed adminClosedReason adminClosedAt storeHours applicationStatus reviewedAt createdAt rejectionReason",
+      "_id name shopName email phone category address location serviceRadius isActive isVerified isOnline isManualOverride adminClosed adminClosedReason adminClosedAt storeHours holidays applicationStatus reviewedAt createdAt rejectionReason",
     )
     .lean();
 
@@ -85,6 +85,7 @@ export async function getSellerLocationsData({
       id: String(seller._id),
       city: cityLabel,
       isStoreOpen,
+      storeStatus: getSellerStoreStatus(seller),
       lifecycle: resolveSellerLifecycleStatus(seller),
       hasValidLocation: locationValid,
       lat: locationValid ? lat : null,
@@ -442,12 +443,16 @@ export async function getActiveSellersData({
       productCount,
       activeProductCount,
       isStoreOpen: getSellerCurrentOpenStatus(seller),
+      storeStatus: getSellerStoreStatus(seller),
+      storeHours: seller.storeHours || null,
+      holidays: (seller.holidays || []).filter((h) => h.date >= istToday()).sort((a, b) => a.date.localeCompare(b.date)),
       adminClosed: seller.adminClosed === true,
       adminClosedReason: seller.adminClosedReason || "",
       adminClosedAt: seller.adminClosedAt || null,
       serviceRadius: normalizeServiceRadiusKm(seller.serviceRadius),
       location: getSellerDisplayLocation(seller),
       city: seller.address || "Location not set",
+      cityName: seller.city || "",
       latitude: Array.isArray(seller.location?.coordinates)
         ? seller.location.coordinates[1] ?? null
         : null,

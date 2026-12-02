@@ -3,6 +3,27 @@ import { customerApi } from "../services/customerApi";
 import { useAuth } from "../../../core/context/AuthContext";
 import { getJSON, setJSON, remove as removeStorage, STORAGE_KEYS } from "@core/utils/storage";
 import { trackAddToCart } from "@/core/meta/pixelService";
+import { toast } from "sonner";
+import { ARRIVING_SHORTLY, isProductBuyable, isVariantBuyable } from "@shared/utils/productAvailability";
+
+// Last line of defence for every "Add to Cart" button (some home sections draw
+// their own cards): refuse products/sizes switched OFF and closed stores.
+// Only explicit flags block, so older cart/reorder objects still work.
+const findVariantBySku = (product, sku) =>
+  (Array.isArray(product?.variants) ? product.variants : []).find(
+    (v) => String(v?.sku || "").trim() === sku || (!v?.sku && String(v?.name || "").trim() === sku),
+  );
+const getAddToCartBlockReason = (product, variantSku) => {
+  if (product?.isStoreOpen === false || product?.sellerId?.isStoreOpen === false) {
+    return "Shop is currently closed and not accepting orders";
+  }
+  if (!isProductBuyable(product)) return `${product?.name || "This item"}: ${ARRIVING_SHORTLY}`;
+  const variant = variantSku ? findVariantBySku(product, variantSku) : null;
+  if (variant && !isVariantBuyable(product, variant)) {
+    return `${variant.name || "This size"}: ${ARRIVING_SHORTLY}`;
+  }
+  return "";
+};
 
 const CartContext = createContext();
 
@@ -216,6 +237,11 @@ export const CartProvider = ({ children }) => {
     const variantSku = String(product?.variantSku || product?.variantName || "").trim();
     const id = String(product?.id || product?._id || "").trim();
     if (!id) return;
+    const blockReason = getAddToCartBlockReason(product, variantSku);
+    if (blockReason) {
+      toast.error(blockReason);
+      return;
+    }
     trackAddToCart(product);
     const key = `${id}::${variantSku || ""}`;
     const { price, salePrice, variantName } = resolveVariantPricing(product, variantSku);

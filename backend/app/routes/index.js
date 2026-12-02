@@ -41,6 +41,8 @@ import {
 } from "./dailyStockRoutes.js";
 
 import express from "express";
+import { cityPricingAdminRouter } from "./cityPricingRoutes.js";
+import { salesReportAdminRouter, salesReportSellerRouter } from "./salesReportRoutes.js";
 
 const setupRoutes = (app) => {
     const router = express.Router();
@@ -62,6 +64,9 @@ const setupRoutes = (app) => {
     // Daily carcass stock log. Must precede the generic "/admin" and "/seller" mounts.
     router.use("/admin/daily-stock", dailyStockAdminRoute);
     router.use("/seller/daily-stock", dailyStockSellerRoute);
+    router.use("/admin/city-pricing", cityPricingAdminRouter);
+    router.use("/admin/sales-report", salesReportAdminRouter);
+    router.use("/seller/sales-report", salesReportSellerRouter);
     router.use("/admin", adminRoute);
     router.use("/seller", sellerRoute);
     router.use("/settings", settingsRoute);

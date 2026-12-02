@@ -1,0 +1,17 @@
+[     344ms] [INFO] %cDownload the React DevTools for a better development experience: https://react.dev/link/react-devtools font-weight:bold @ http://localhost:5199/node_modules/.vite/deps/react-dom_client.js?v=707a6b01:20103
+[     448ms] [LOG] [orderSocket] Creating new Socket.IO connection to: http://localhost:7100 @ http://localhost:5199/src/core/services/orderSocket.js:36
+[     647ms] [INFO] %cDownload the React DevTools for a better development experience: https://react.dev/link/react-devtools font-weight:bold @ http://localhost:5199/node_modules/.vite/deps/react-dom_client.js?v=707a6b01:20103
+[    1058ms] [VERBOSE] [DOM] Input elements should have autocomplete attributes (suggested: "username"): (More info: https://goo.gl/9p2vKq) %o @ http://localhost:5199/admin/auth:1
+[    4028ms] [LOG] [orderSocket] Creating new Socket.IO connection to: http://localhost:7100 @ http://localhost:5199/src/core/services/orderSocket.js:36
+[    4065ms] [LOG] [orderSocket] Socket connected, ID: ZJ2fQqnr_At7XrbjAAAD @ http://localhost:5199/src/core/services/orderSocket.js:49
+[    7520ms] [INFO] %cDownload the React DevTools for a better development experience: https://react.dev/link/react-devtools font-weight:bold @ http://localhost:5199/node_modules/.vite/deps/react-dom_client.js?v=707a6b01:20103
+[    7568ms] [LOG] [orderSocket] Creating new Socket.IO connection to: http://localhost:7100 @ http://localhost:5199/src/core/services/orderSocket.js:36
+[    7617ms] [LOG] [orderSocket] Socket connected, ID: qJnpWKmjGPNTC-Z2AAAF @ http://localhost:5199/src/core/services/orderSocket.js:49
+[   47278ms] [INFO] %cDownload the React DevTools for a better development experience: https://react.dev/link/react-devtools font-weight:bold @ http://localhost:5199/node_modules/.vite/deps/react-dom_client.js?v=707a6b01:20103
+[   47323ms] [LOG] [orderSocket] Creating new Socket.IO connection to: http://localhost:7100 @ http://localhost:5199/src/core/services/orderSocket.js:36
+[   47389ms] [LOG] [orderSocket] Socket connected, ID: fX8BXN3ieA-5WUcNAAAH @ http://localhost:5199/src/core/services/orderSocket.js:49
+[   59783ms] [WARNING] [push] Deferred registration failed: Notification permission not granted @ http://localhost:5199/src/core/context/AuthContext.jsx:150
+[   73281ms] [INFO] %cDownload the React DevTools for a better development experience: https://react.dev/link/react-devtools font-weight:bold @ http://localhost:5199/node_modules/.vite/deps/react-dom_client.js?v=707a6b01:20103
+[   73334ms] [LOG] [orderSocket] Creating new Socket.IO connection to: http://localhost:7100 @ http://localhost:5199/src/core/services/orderSocket.js:36
+[   73372ms] [LOG] [orderSocket] Socket connected, ID: djLse4QrWUtefZDKAAAJ @ http://localhost:5199/src/core/services/orderSocket.js:49
+[   92291ms] [WARNING] [push] Deferred registration failed: Notification permission not granted @ http://localhost:5199/src/core/context/AuthContext.jsx:150

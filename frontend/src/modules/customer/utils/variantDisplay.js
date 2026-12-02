@@ -1,3 +1,4 @@
+import { firstBuyableVariant } from "@shared/utils/productAvailability";
 /**
  * Card pricing for the home "offer" sections.
  * - Real discount (MRP > selling price): show it as is.
@@ -46,7 +47,10 @@ export const getDefaultVariantDisplay = (product) => {
     };
   }
 
-  const v = variants[0];
+  // Show the first size customers can actually buy (OFF / sold-out sizes
+  // are skipped); fall back to the first one when none is buyable.
+  // [was] const v = variants[0];
+  const v = firstBuyableVariant(product) || variants[0];
   const mrp = Number(v?.price || 0) || baseMrp;
   const sale = Number(v?.salePrice || 0);
   const price = sale > 0 ? sale : mrp;

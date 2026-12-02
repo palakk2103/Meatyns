@@ -37,6 +37,7 @@ jest.unstable_mockModule("../app/middleware/authMiddleware.js", () => ({
   allowRoles: () => (_req, _res, next) => next(),
   optionalVerifyToken: (_req, _res, next) => next(),
   requireApprovedSeller: (_req, _res, next) => next(),
+  requireAdminPermission: () => (_req, _res, next) => next(),
 }));
 
 const productRoutes = (await import("../app/routes/productRoutes.js")).default;

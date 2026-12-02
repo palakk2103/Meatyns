@@ -30,6 +30,14 @@ export const sellerApi = {
     deleteAccount: () => axiosInstance.delete('/seller/profile'),
     toggleStoreStatus: (data) => axiosInstance.patch('/seller/store-status', data),
     updateStoreHours: (data) => axiosInstance.put('/seller/store-hours', data),
+    updateHolidays: (holidays) => axiosInstance.put('/seller/holidays', { holidays }),
+
+    // Product ON/OFF switches (sellers do not see or change stock)
+    getAvailabilityList: () => axiosInstance.get('/products/seller/availability'),
+    setAvailability: (productId, data) => axiosInstance.patch(`/products/${productId}/availability`, data),
+
+    // App (online) sales report: ?date=YYYY-MM-DD or ?from&to
+    getSalesReport: (params) => axiosInstance.get('/seller/sales-report', { params }),
 
     // Stock
     adjustStock: (data) => axiosInstance.post('/products/adjust-stock', data),

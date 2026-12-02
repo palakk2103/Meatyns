@@ -1,0 +1,108 @@
+- generic [ref=f1e2]:
+  - generic [ref=f1e91]:
+    - complementary [ref=f1e92]:
+      - generic [ref=f1e93]:
+        - generic [ref=f1e95]:
+          - generic [ref=f1e96]: M
+          - generic [ref=f1e98]:
+            - heading "Meatyns" [level=1] [ref=f1e99]
+            - generic [ref=f1e100]: Seller Panel
+        - navigation [ref=f1e101]:
+          - paragraph [ref=f1e102]: Core Management
+          - link "Dashboard" [ref=f1e103] [cursor=pointer]:
+            - /url: /seller
+          - link "Products" [ref=f1e108] [cursor=pointer]:
+            - /url: /seller/products
+          - link "Online Sales" [ref=f1e114] [cursor=pointer]:
+            - /url: /seller/sales
+          - link "Store Timing & Holidays" [ref=f1e119] [cursor=pointer]:
+            - /url: /seller/store-timing
+          - link "Daily Carcass Log" [ref=f1e124] [cursor=pointer]:
+            - /url: /seller/daily-stock
+          - link "Orders" [ref=f1e129] [cursor=pointer]:
+            - /url: /seller/orders
+          - link "Returns" [ref=f1e134] [cursor=pointer]:
+            - /url: /seller/returns
+          - link "Track Orders" [ref=f1e139] [cursor=pointer]:
+            - /url: /seller/tracking
+          - link "Sales Reports" [ref=f1e145] [cursor=pointer]:
+            - /url: /seller/analytics
+          - link "Money Request" [ref=f1e150] [cursor=pointer]:
+            - /url: /seller/withdrawals
+          - link "Payment History" [ref=f1e155] [cursor=pointer]:
+            - /url: /seller/transactions
+          - link "Earnings" [ref=f1e160] [cursor=pointer]:
+            - /url: /seller/earnings
+          - link "Profile" [ref=f1e165] [cursor=pointer]:
+            - /url: /seller/profile
+          - link "Help & Support" [ref=f1e170] [cursor=pointer]:
+            - /url: /seller/support
+          - link "Privacy Policy" [ref=f1e175] [cursor=pointer]:
+            - /url: /seller/privacy
+        - generic [ref=f1e182] [cursor=pointer]:
+          - generic [ref=f1e183]: M
+          - generic [ref=f1e186]:
+            - paragraph [ref=f1e187]: Seller Console
+            - paragraph [ref=f1e188]: Seller
+    - generic [ref=f1e189]:
+      - banner [ref=f1e190]:
+        - textbox "Search products by name or SKU..." [ref=f1e195]
+        - generic [ref=f1e196]:
+          - button "Store Open" [ref=f1e198]
+          - button [ref=f1e206]
+          - button "K Kolhapur Owner seller" [ref=f1e211]:
+            - generic [ref=f1e212]: K
+            - generic [ref=f1e213]:
+              - paragraph [ref=f1e214]: Kolhapur Owner
+              - paragraph [ref=f1e215]: seller
+          - button "Sign Out" [ref=f1e216]
+      - main [ref=f1e5]:
+        - generic [ref=f1e7]:
+          - generic [ref=f1e8]:
+            - generic [ref=f1e9]:
+              - heading "Products" [level=1] [ref=f1e10]
+              - paragraph [ref=f1e11]: Switch a product or a size OFF when you can’t supply it. Customers then see “Arriving Shortly”.
+            - button "Refresh" [ref=f1e12]
+          - generic [ref=f1e18]: Product names, photos, prices and stock are managed by Meatyns admin. If something looks wrong, contact admin support.
+          - generic [ref=f1e22]:
+            - textbox "Search products" [ref=f1e27]
+            - generic [ref=f1e28]:
+              - button "All (3)" [ref=f1e29]
+              - button "ON (2)" [ref=f1e220]
+              - button "OFF (1)" [ref=f1e221]
+          - generic [ref=f1e32]:
+            - generic [ref=f1e34]:
+              - generic [ref=f1e35]:
+                - paragraph [ref=f1e36]: Mutton Liver
+                - paragraph [ref=f1e37]: Chicken
+                - paragraph [ref=f1e38]: Customers can order
+              - switch "Mutton Liver availability" [checked] [ref=f1e44] [cursor=pointer]:
+                - generic [ref=f1e47]: "ON"
+            - generic [ref=f1e48]:
+              - generic [ref=f1e49]:
+                - generic [ref=f1e50]:
+                  - paragraph [ref=f1e51]: Chicken Curry Cut
+                  - paragraph
+                  - paragraph [ref=f1e53]: Customers see “Arriving Shortly”
+                - switch "Chicken Curry Cut availability" [ref=f1e59] [cursor=pointer]:
+                  - generic [ref=f1e62]: "OFF"
+              - generic [ref=f1e63]:
+                - generic [ref=f1e64]:
+                  - generic [ref=f1e65]: 500g
+                  - switch "Chicken Curry Cut 500g availability" [ref=f1e66] [cursor=pointer]:
+                    - generic [ref=f1e69]: "OFF"
+                - generic [ref=f1e70]:
+                  - generic [ref=f1e71]: 1kg
+                  - switch "Chicken Curry Cut 1kg availability" [ref=f1e72] [cursor=pointer]:
+                    - generic [ref=f1e75]: "OFF"
+            - generic [ref=f1e77]:
+              - generic [ref=f1e78]:
+                - paragraph [ref=f1e79]: Chicken Wings
+                - paragraph [ref=f1e80]: Chicken
+                - paragraph [ref=f1e81]: Customers can order
+              - switch "Chicken Wings availability" [checked] [ref=f1e87] [cursor=pointer]:
+                - generic [ref=f1e90]: "ON"
+  - region "Notifications alt+T":
+    - list:
+      - listitem [ref=f1e227]:
+        - generic [ref=f1e231]: Chicken Curry Cut – 1kg is now OFF (Arriving Shortly)

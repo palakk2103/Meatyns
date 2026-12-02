@@ -1,4 +1,5 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
+import { useNavigate } from 'react-router-dom';
 import Card from '@shared/components/ui/Card';
 import Badge from '@shared/components/ui/Badge';
 import { adminApi } from '../services/adminApi';
@@ -32,7 +33,8 @@ import { cn } from '@/lib/utils';
 import { motion, AnimatePresence } from 'framer-motion';
 import { StoreInventoryView } from './components/StoreInventoryView';
 
-const ProductManagement = () => {
+const ProductManagement = ({ startWithAdd = false }) => {
+    const navigate = useNavigate();
     const [products, setProducts] = useState([]);
     const [categories, setCategories] = useState([]); // All categories for dropdowns
     const [page, setPage] = useState(1);
@@ -172,12 +174,41 @@ const ProductManagement = () => {
     }, [searchTerm, filterCategory, filterStatus, filterApprovalStatus, filterSeoStatus, sortBy, pageSize]);
 
     const handleSave = async () => {
-        if (!editingItem) {
-            return toast.error('Only product editing is allowed for admins');
+        // Admin now adds products (sellers can no longer). A new product is
+        // created once and copied to every store; stock starts at 0 in each
+        // store and is set on Store Products.
+        // [was] if (!editingItem) return toast.error('Only product editing is allowed for admins');
+        const isCreate = !editingItem;
+        const firstVariant = formData.variants?.[0] || {};
+        const basePrice = isCreate ? firstVariant.price : formData.price;
+        const baseSalePrice = isCreate ? firstVariant.salePrice : formData.salePrice;
+
+        // Stock is no longer required here (it is 0 for new store copies and is
+        // managed on Store Products), so products with 0 stock can be edited.
+        // [was] ... || !formData.stock || ...
+        if (!formData.name || !basePrice || !(formData.categoryId || formData.header) || !formData.subcategoryId) {
+            return toast.error(
+                isCreate
+                    ? 'Please fill the name, a price in the first variant, category and subcategory'
+                    : 'Please fill all required fields, including category and subcategory'
+            );
         }
 
-        if (!formData.name || !formData.price || !formData.stock || !(formData.categoryId || formData.header) || !formData.subcategoryId) {
-            return toast.error('Please fill all required fields, including category and subcategory');
+        let sourceStoreId = null;
+        if (isCreate) {
+            // The API files a new product under one store and then copies it to
+            // all stores, so any approved store works as the first owner.
+            try {
+                const res = await adminApi.getActiveSellers({ page: 1, limit: 1 });
+                const result = res.data?.result ?? res.data?.results;
+                const first = Array.isArray(result?.items) ? result.items[0] : Array.isArray(result) ? result[0] : null;
+                sourceStoreId = first?._id || first?.id || null;
+            } catch {
+                sourceStoreId = null;
+            }
+            if (!sourceStoreId) {
+                return toast.error('No active store found. Approve a store first, then add products.');
+            }
         }
 
         setIsSaving(true);
@@ -190,9 +221,9 @@ const ProductManagement = () => {
             data.append('metaDescription', formData.metaDescription || '');
             data.append('seoKeywords', JSON.stringify(formData.seoKeywords || []));
             data.append('description', formData.description);
-            data.append('price', Number(formData.price));
-            data.append('salePrice', Number(formData.salePrice) || 0);
-            data.append('stock', Number(formData.stock));
+            data.append('price', Number(basePrice));
+            data.append('salePrice', Number(baseSalePrice) || 0);
+            data.append('stock', isCreate ? 0 : Number(formData.stock) || 0);
             data.append('lowStockAlert', Number(formData.lowStockAlert) || 5);
             data.append('unit', formData.unit || 'pack');
             data.append('unitValue', Number(formData.unitValue) || 1);
@@ -224,7 +255,13 @@ const ProductManagement = () => {
             data.append('skinType', formData.skinType || '');
             data.append('freshness', formData.freshness || '');
             data.append('tags', formData.tags);
-            data.append('variants', JSON.stringify(formData.variants));
+            data.append(
+                'variants',
+                JSON.stringify(
+                    isCreate ? formData.variants.map((v) => ({ ...v, stock: 0 })) : formData.variants
+                )
+            );
+            if (isCreate) data.append('sellerId', sourceStoreId);
 
             if (formData.mainImageFile) {
                 data.append('mainImage', formData.mainImageFile);
@@ -233,8 +270,13 @@ const ProductManagement = () => {
                 formData.galleryFiles.forEach((file) => data.append('galleryImages', file));
             }
 
-            await adminApi.updateProduct(editingItem._id, data);
-            toast.success('Product updated successfully');
+            if (isCreate) {
+                await adminApi.createProduct(data);
+                toast.success('Product added to all stores. Set stock for each store on Store Products.');
+            } else {
+                await adminApi.updateProduct(editingItem._id, data);
+                toast.success('Product updated successfully');
+            }
             setIsProductModalOpen(false);
             fetchProducts(page);
         } catch (error) {
@@ -412,6 +454,26 @@ const ProductManagement = () => {
         setIsProductModalOpen(true);
     };
 
+    // Sidebar "Add Product" (/admin/products/new): open the empty form once,
+    // and go back to the product list when it is closed or saved.
+    const addFormOpenedRef = useRef(false);
+    useEffect(() => {
+        if (startWithAdd && !addFormOpenedRef.current) {
+            addFormOpenedRef.current = true;
+            openModal(null, 'general');
+        }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [startWithAdd]);
+    const addFormWasShownRef = useRef(false);
+    useEffect(() => {
+        if (!startWithAdd) return;
+        if (isProductModalOpen) {
+            addFormWasShownRef.current = true;
+        } else if (addFormWasShownRef.current) {
+            navigate('/admin/products', { replace: true });
+        }
+    }, [startWithAdd, isProductModalOpen, navigate]);
+
     const getSeoStatus = (item) => {
         const hasTitle = Boolean(item?.metaTitle && String(item.metaTitle).trim());
         const hasDesc = Boolean(item?.metaDescription && String(item.metaDescription).trim());
@@ -492,6 +554,16 @@ const ProductManagement = () => {
                             : 'Track your items, prices, and how many are left in stock.'}
                     </p>
                 </div>
+                <div className="flex flex-wrap items-center gap-3 shrink-0">
+                {/* Add Product: admin adds catalogue products (copied to every store) */}
+                <button
+                    type="button"
+                    onClick={() => openModal(null, 'general')}
+                    className="flex h-10 items-center gap-2 rounded-2xl bg-primary px-4 text-xs font-bold text-white shadow-sm transition-colors hover:opacity-90"
+                >
+                    <HiOutlinePlus className="h-4 w-4" />
+                    <span>Add Product</span>
+                </button>
                 {/* View Mode Switcher */}
                 <div className="flex items-center bg-slate-100 p-1 rounded-2xl shadow-inner gap-1 shrink-0">
                     <button
@@ -546,6 +618,7 @@ const ProductManagement = () => {
                         <HiOutlineArchiveBox className="h-4 w-4 text-emerald-600" />
                         <span>Store Stock & Inventory</span>
                     </button>
+                </div>
                 </div>
             </div>
 
@@ -875,7 +948,10 @@ const ProductManagement = () => {
                                                 <div className="flex items-center justify-center gap-2">
                                                     <button
                                                         onClick={() => openModal(p, 'seo')}
-                                                        className="flex h-9 px-3 items-center justify-center gap-1.5 hover:bg-slate-900 hover:text-white rounded-xl transition-all text-slate-700 bg-white shadow-sm ring-1 ring-slate-200 text-xs font-bold"
+                                                        // hover:bg-slate-800 (not -900): the global rule in index.css turns
+                                                        // text white on any button whose class contains "bg-slate-900",
+                                                        // which hid this label when not hovered.
+                                                        className="flex h-9 px-3 items-center justify-center gap-1.5 hover:bg-slate-800 hover:text-white rounded-xl transition-all text-slate-700 bg-white shadow-sm ring-1 ring-slate-200 text-xs font-bold"
                                                         title="Edit SEO settings"
                                                     >
                                                         <HiOutlinePencilSquare className="h-4 w-4" />
@@ -1102,7 +1178,7 @@ const ProductManagement = () => {
                                     </div>
                                     <div>
                                         <h3 className="admin-h3">
-                                            Edit Product
+                                            {editingItem ? 'Edit Product' : 'Add Product'}
                                         </h3>
                                         <div className="flex items-center space-x-2 mt-0.5">
                                             <Badge variant="primary" className="text-[7px] font-bold uppercase tracking-widest px-1">SYSTEM</Badge>
@@ -1417,6 +1493,7 @@ const ProductManagement = () => {
                                                                     className="w-full rounded-xl border border-brand-200 bg-brand-50/60 px-4 py-2.5 text-sm outline-none ring-0 focus:border-brand-300 focus:ring-2 focus:ring-brand-100"
                                                                 />
                                                             </div>
+                                                            {editingItem ? (
                                                             <div className="space-y-1.5">
                                                                 <label className="ml-1 text-[8px] font-bold uppercase tracking-widest text-slate-400">Stock</label>
                                                                 <input
@@ -1431,6 +1508,15 @@ const ProductManagement = () => {
                                                                     className="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm outline-none ring-0 focus:border-primary/40 focus:ring-2 focus:ring-primary/10"
                                                                 />
                                                             </div>
+                                                            ) : (
+                                                            // New product: stock is set per store on Store Products.
+                                                            <div className="space-y-1.5">
+                                                                <label className="ml-1 text-[8px] font-bold uppercase tracking-widest text-slate-400">Stock</label>
+                                                                <p className="rounded-xl border border-dashed border-slate-200 bg-white px-3 py-2.5 text-[11px] leading-snug text-slate-500">
+                                                                    Set per store on Store Products
+                                                                </p>
+                                                            </div>
+                                                            )}
                                                             <div className="space-y-1.5">
                                                                 <label className="ml-1 text-[8px] font-bold uppercase tracking-widest text-slate-400">SKU</label>
                                                                 <div className="flex items-start gap-2">

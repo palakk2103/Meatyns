@@ -19,7 +19,7 @@ import {
 export const getAdminInventory = async (req, res) => {
   try {
     const { page, limit, sellerId, search, lowStockOnly, status } = req.query;
-    const { page: pageNum, limit: limitNum, skip } = getPagination(page, limit, 20);
+    const { page: pageNum, limit: limitNum, skip } = getPagination(req, { defaultLimit: 20 });
 
     const filter = {};
 
@@ -202,7 +202,7 @@ export const adjustAdminStock = async (req, res) => {
 export const getAdminStockHistory = async (req, res) => {
   try {
     const { page, limit, sellerId, productId, type } = req.query;
-    const { page: pageNum, limit: limitNum, skip } = getPagination(page, limit, 25);
+    const { page: pageNum, limit: limitNum, skip } = getPagination(req, { defaultLimit: 25 });
 
     const filter = {};
     if (sellerId && sellerId !== "all") {

@@ -43,9 +43,14 @@ export const StoreInventoryView = () => {
 
     const fetchSellers = async () => {
         try {
-            const res = await adminApi.getActiveSellers();
+            const res = await adminApi.getActiveSellers({ page: 1, limit: 100 });
             if (res.data?.success) {
-                setSellers(res.data.result || res.data.results || []);
+                // The API returns { items, pagination, stats }, not a plain array.
+                // [was] setSellers(res.data.result || res.data.results || []);
+                const result = res.data.result ?? res.data.results;
+                setSellers(
+                    Array.isArray(result?.items) ? result.items : Array.isArray(result) ? result : [],
+                );
             }
         } catch (err) {
             console.error('Failed to fetch stores/sellers', err);
@@ -195,7 +200,7 @@ export const StoreInventoryView = () => {
                         >
                             <option value="all">All Stores & Outlets</option>
                             {sellers.map((s) => (
-                                <option key={s._id} value={s._id}>
+                                <option key={s._id || s.id} value={s._id || s.id}>
                                     {s.shopName || s.name}
                                 </option>
                             ))}

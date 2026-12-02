@@ -17,6 +17,7 @@ import { Button } from '@/components/ui/button';
 import ServingOutletStrip from './ServingOutletStrip';
 import { useServingOutlet } from '../../hooks/useServingOutlet';
 import { Loader2 } from 'lucide-react';
+import { ARRIVING_SHORTLY, firstBuyableVariant, isProductBuyable, isVariantBuyable } from '@shared/utils/productAvailability';
 
 const parseWeightToGramsOrUnits = (name) => {
     if (!name) return { value: 1, unit: 'unit' };
@@ -179,7 +180,7 @@ const ProductDetailSheet = () => {
         setExpandedSections(['description']);
 
         if (selectedProduct.variants && selectedProduct.variants.length > 0) {
-            setSelectedVariant(selectedProduct.variants[0]);
+            setSelectedVariant(firstBuyableVariant(selectedProduct) || selectedProduct.variants[0]);
         } else {
             setSelectedVariant(null);
         }
@@ -217,9 +218,18 @@ const ProductDetailSheet = () => {
     }, [selectedProduct?._id, selectedProduct?.id]);
 
     useEffect(() => {
-        if (!selectedVariant && selectedProduct?.variants?.length > 0) {
-            setSelectedVariant(selectedProduct.variants[0]);
+        const variants = selectedProduct?.variants || [];
+        if (!variants.length) return;
+        // Keep the picked variant in step with fresh data, and move off one
+        // that has just been switched off when another can be bought.
+        const fresh = selectedVariant
+            ? variants.find((v) => (v.sku || v.name) === (selectedVariant.sku || selectedVariant.name))
+            : null;
+        if (fresh && (isVariantBuyable(selectedProduct, fresh) || !firstBuyableVariant(selectedProduct))) {
+            if (fresh !== selectedVariant) setSelectedVariant(fresh);
+            return;
         }
+        setSelectedVariant(firstBuyableVariant(selectedProduct) || variants[0]);
     }, [selectedProduct?.variants]);
 
     const fetchReviews = async (productId) => {
@@ -338,8 +348,12 @@ const ProductDetailSheet = () => {
         );
     };
 
+    const canBuySelected = selectedProduct
+        ? (selectedVariant ? isVariantBuyable(selectedProduct, selectedVariant) : isProductBuyable(selectedProduct))
+        : false;
+
     const handleAddToCart = () => {
-        if (!selectedProductId) return;
+        if (!selectedProductId || !canBuySelected) return;
         addToCart({
             ...selectedProduct,
             id: selectedProductId,
@@ -670,7 +684,15 @@ const ProductDetailSheet = () => {
                                                     )}
                                                 </div>
                                                 <div>
-                                                    {quantity > 0 ? (
+                                                    {!canBuySelected ? (
+                                                        <button
+                                                            type="button"
+                                                            disabled
+                                                            className="h-12 px-6 rounded-xl font-extrabold text-[12px] uppercase tracking-widest bg-slate-100 text-slate-500 border border-slate-200 cursor-not-allowed"
+                                                        >
+                                                            {ARRIVING_SHORTLY}
+                                                        </button>
+                                                    ) : quantity > 0 ? (
                                                         <div className="flex items-center gap-1 bg-white border border-brand-200 rounded-xl p-1 shadow-sm">
                                                             <motion.button whileTap={{ scale: 0.85 }} onClick={handleDecrement} className="w-9 h-9 bg-brand-50 rounded-lg flex items-center justify-center text-brand-700 hover:bg-brand-100 transition-colors">
                                                                 <Minus size={16} strokeWidth={2.5} />
@@ -773,10 +795,14 @@ const ProductDetailSheet = () => {
                                                             key={idx}
                                                             whileHover={{ scale: 1.03 }}
                                                             whileTap={{ scale: 0.97 }}
-                                                            onClick={() => setSelectedVariant(v)}
+                                                            onClick={() => isVariantBuyable(selectedProduct, v) && setSelectedVariant(v)}
+                                                            disabled={!isVariantBuyable(selectedProduct, v)}
+                                                            title={isVariantBuyable(selectedProduct, v) ? undefined : 'Currently unavailable'}
                                                             className={cn(
                                                                 'px-4 py-2 font-[600] rounded-lg text-[13px] transition-all border-2',
-                                                                selectedVariant?.sku === v.sku
+                                                                !isVariantBuyable(selectedProduct, v)
+                                                                    ? 'bg-gray-100 border-gray-200 text-gray-400 line-through cursor-not-allowed opacity-70'
+                                                                    : selectedVariant?.sku === v.sku
                                                                     ? 'bg-brand-50 border-primary text-primary shadow-md shadow-brand-100/50'
                                                                     : 'bg-white border-gray-200 text-gray-600 hover:border-gray-300 hover:shadow-sm'
                                                             )}
@@ -1036,10 +1062,13 @@ const ProductDetailSheet = () => {
                                                 <motion.button
                                                     key={idx}
                                                     whileTap={{ scale: 0.95 }}
-                                                    onClick={() => setSelectedVariant(v)}
+                                                    onClick={() => isVariantBuyable(selectedProduct, v) && setSelectedVariant(v)}
+                                                    disabled={!isVariantBuyable(selectedProduct, v)}
                                                     className={cn(
                                                         "flex-shrink-0 px-5 py-2.5 font-bold rounded-xl text-sm transition-all relative border-2",
-                                                        selectedVariant?.sku === v.sku
+                                                        !isVariantBuyable(selectedProduct, v)
+                                                            ? "bg-gray-100 border-gray-200 text-gray-400 line-through cursor-not-allowed opacity-70"
+                                                            : selectedVariant?.sku === v.sku
                                                             ? "bg-[#ecfeff] border-primary text-primary shadow-sm shadow-brand-100"
                                                             : "bg-slate-50 border-slate-100 text-slate-500"
                                                     )}
@@ -1191,7 +1220,15 @@ const ProductDetailSheet = () => {
                                         </div>
                                     </div>
 
-                                    {quantity > 0 ? (
+                                    {!canBuySelected ? (
+                                        <button
+                                            type="button"
+                                            disabled
+                                            className="flex-1 h-[56px] rounded-2xl font-extrabold text-sm uppercase tracking-[0.05em] bg-slate-100 text-slate-500 border border-slate-200 cursor-not-allowed px-4"
+                                        >
+                                            {ARRIVING_SHORTLY}
+                                        </button>
+                                    ) : quantity > 0 ? (
                                         <div className="flex items-center gap-1 bg-slate-50 border-2 border-slate-100 rounded-2xl p-1.5 shadow-inner flex-1 justify-between max-w-[170px]">
                                             <motion.button
                                                 whileTap={{ scale: 0.9 }}

@@ -2,6 +2,8 @@ import mongoose from "mongoose";
 import Cart from "../models/cart.js";
 import CheckoutGroup from "../models/checkoutGroup.js";
 import Order from "../models/order.js";
+import Admin from "../models/admin.js";
+import Seller from "../models/seller.js";
 import User from "../models/customer.js";
 import Transaction from "../models/transaction.js";
 import Coupon from "../models/coupon.js";
@@ -844,8 +846,27 @@ export async function placeOrderAtomic({
     }
 
     if (pendingLowStockAlerts.length > 0 && await isLowStockAlertsEnabled()) {
+      // Admin manages stock, so admins are told too (with store name + count).
+      let adminIds = [];
+      const shopNames = new Map();
+      try {
+        const [admins, sellers] = await Promise.all([
+          Admin.find().select("_id").lean(),
+          Seller.find({ _id: { $in: [...new Set(pendingLowStockAlerts.map((a) => String(a.sellerId)))] } })
+            .select("_id shopName")
+            .lean(),
+        ]);
+        adminIds = admins.map((a) => a._id);
+        sellers.forEach((sel) => shopNames.set(String(sel._id), sel.shopName));
+      } catch {
+        // seller-only alert is still sent
+      }
       pendingLowStockAlerts.forEach((alertPayload) => {
-        emitNotificationEvent(NOTIFICATION_EVENTS.LOW_STOCK_ALERT, alertPayload);
+        emitNotificationEvent(NOTIFICATION_EVENTS.LOW_STOCK_ALERT, {
+          ...alertPayload,
+          adminIds,
+          shopName: shopNames.get(String(alertPayload.sellerId)) || "",
+        });
       });
     }
 

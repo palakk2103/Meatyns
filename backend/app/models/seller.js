@@ -193,6 +193,14 @@ const sellerSchema = new mongoose.Schema(
         },
       ],
     },
+    // Specific closed days (IST calendar dates). The store is closed all day
+    // on these, on top of the weekly schedule.
+    holidays: [
+      {
+        date: { type: String, required: true, match: /^\d{4}-\d{2}-\d{2}$/ },
+        reason: { type: String, trim: true, default: "", maxlength: 120 },
+      },
+    ],
     location: {
       type: {
         type: String,
