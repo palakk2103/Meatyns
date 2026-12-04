@@ -168,6 +168,25 @@ const DeliveryAuth = () => {
       toast.success("Welcome back, Partner!");
       navigate("/delivery");
     } catch (error) {
+      if (error.response?.status === 403) {
+        const applicationStatus =
+          error.response?.data?.result?.applicationStatus || "pending";
+        const rejectionReason =
+          error.response?.data?.result?.rejectionReason || "";
+        toast.info(
+          error.response?.data?.message ||
+            "Your delivery partner account is under admin review."
+        );
+        navigate("/delivery/pending-approval", {
+          replace: true,
+          state: {
+            approvalRequired: true,
+            applicationStatus,
+            rejectionReason,
+          },
+        });
+        return;
+      }
       const msg = error.response?.data?.message || "Invalid email or password";
       toast.error(msg);
     } finally {
@@ -227,6 +246,25 @@ const DeliveryAuth = () => {
       setStep("otp");
     } catch (error) {
       console.error(error);
+      if (error.response?.status === 403) {
+        const applicationStatus =
+          error.response?.data?.result?.applicationStatus || "pending";
+        const rejectionReason =
+          error.response?.data?.result?.rejectionReason || "";
+        toast.info(
+          error.response?.data?.message ||
+            "Your registration is already submitted and under admin review."
+        );
+        navigate("/delivery/pending-approval", {
+          replace: true,
+          state: {
+            approvalRequired: true,
+            applicationStatus,
+            rejectionReason,
+          },
+        });
+        return;
+      }
       toast.error(error.response?.data?.message || "Failed to send OTP");
     } finally {
       setLoading(false);
@@ -243,7 +281,24 @@ const DeliveryAuth = () => {
         ? { phone: loginPhone, otp: otpString }
         : { phone: signupPhone, otp: otpString };
       const response = await deliveryApi.verifyOtp(payload);
-      const { token, delivery } = response.data.result;
+      const result = response.data?.result || {};
+      const { token, delivery, requiresApproval, applicationStatus, rejectionReason } = result;
+
+      if (requiresApproval || !token) {
+        toast.success(
+          response.data?.message ||
+            "Registration submitted! Your account is under admin review."
+        );
+        navigate("/delivery/pending-approval", {
+          replace: true,
+          state: {
+            approvalRequired: true,
+            applicationStatus: applicationStatus || "pending",
+            rejectionReason: rejectionReason || "",
+          },
+        });
+        return;
+      }
 
       login({ ...delivery, token, role: "delivery" });
 
@@ -251,6 +306,25 @@ const DeliveryAuth = () => {
       navigate("/delivery/dashboard");
     } catch (error) {
       console.error(error);
+      if (error.response?.status === 403) {
+        const applicationStatus =
+          error.response?.data?.result?.applicationStatus || "pending";
+        const rejectionReason =
+          error.response?.data?.result?.rejectionReason || "";
+        toast.info(
+          error.response?.data?.message ||
+            "Your delivery partner account is under admin review."
+        );
+        navigate("/delivery/pending-approval", {
+          replace: true,
+          state: {
+            approvalRequired: true,
+            applicationStatus,
+            rejectionReason,
+          },
+        });
+        return;
+      }
       toast.error(error.response?.data?.message || "Invalid OTP");
     } finally {
       setLoading(false);
@@ -1125,7 +1199,7 @@ const DeliveryAuth = () => {
                     {loading ? (
                       <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
                     ) : (
-                      <>Verify &amp; Login <CheckCircle className="w-4 h-4" /></>
+                      <>{mode === "signup" ? "Verify & Submit" : "Verify & Login"} <CheckCircle className="w-4 h-4" /></>
                     )}
                   </button>
 

@@ -46,14 +46,16 @@ const PendingDeliveryBoys = () => {
                 id: r._id,
                 name: r.name,
                 phone: r.phone,
-                email: r.email,
+                email: r.email || 'Not Provided',
+                avatar: r.profileImage || '',
                 appliedDate: new Date(r.createdAt).toLocaleDateString(),
-                location: r.currentArea || 'Unknown',
-                vehicle: r.vehicleType,
+                location: r.currentArea || r.address || 'Unknown',
+                vehicle: r.vehicleNumber ? `${r.vehicleType} (${r.vehicleNumber})` : r.vehicleType,
                 documents: Object.keys(r.documents || {}).filter(key => r.documents[key]),
+                documentUrls: r.documents || {},
                 status: r.isVerified ? 'approved' : 'pending_review',
-                experience: 'Not Specified', // Mock for now
-                preferredArea: r.currentArea || 'Not Specified'
+                experience: r.drivingLicenseNumber ? `DL: ${r.drivingLicenseNumber}` : 'Not Specified',
+                preferredArea: r.currentArea || r.address || 'Not Specified'
             }));
 
             setPendingRiders(mappedRiders);
@@ -372,15 +374,37 @@ return (
                             <div className="space-y-4 mb-14">
                                 <h4 className="text-[10px] font-black text-slate-400 uppercase tracking-[0.2em]">Submitted Documents ({viewingRider.documents.length})</h4>
                                 <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                                    {viewingRider.documents.map((doc, idx) => (
-                                        <div key={idx} className="group relative aspect-[4/3] bg-slate-100 rounded-[24px] overflow-hidden cursor-pointer hover:ring-2 hover:ring-primary transition-all">
-                                            <div className="absolute inset-0 flex flex-col items-center justify-center p-4">
-                                                <FileSearch className="h-8 w-8 text-slate-400 group-hover:text-primary transition-colors" />
-                                                <p className="text-[9px] font-black text-slate-500 uppercase mt-2 text-center">{doc}</p>
-                                            </div>
-                                            <div className="absolute inset-0 bg-slate-900/0 group-hover:bg-slate-900/5 transition-colors" />
-                                        </div>
-                                    ))}
+                                    {viewingRider.documents.map((doc, idx) => {
+                                        const docUrl = viewingRider.documentUrls?.[doc];
+                                        return (
+                                            <a
+                                                key={idx}
+                                                href={docUrl || '#'}
+                                                target={docUrl ? '_blank' : undefined}
+                                                rel={docUrl ? 'noopener noreferrer' : undefined}
+                                                onClick={(e) => {
+                                                    if (!docUrl) e.preventDefault();
+                                                }}
+                                                className="group relative aspect-[4/3] bg-slate-100 rounded-[24px] overflow-hidden cursor-pointer hover:ring-2 hover:ring-primary transition-all block"
+                                            >
+                                                {docUrl ? (
+                                                    <img
+                                                        src={docUrl}
+                                                        alt={doc}
+                                                        className="w-full h-full object-cover"
+                                                    />
+                                                ) : (
+                                                    <div className="absolute inset-0 flex flex-col items-center justify-center p-4">
+                                                        <FileSearch className="h-8 w-8 text-slate-400 group-hover:text-primary transition-colors" />
+                                                        <p className="text-[9px] font-black text-slate-500 uppercase mt-2 text-center">{doc}</p>
+                                                    </div>
+                                                )}
+                                                <div className="absolute inset-x-0 bottom-0 bg-slate-900/60 px-2 py-1 text-center">
+                                                    <p className="text-[9px] font-black text-white uppercase truncate">{doc}</p>
+                                                </div>
+                                            </a>
+                                        );
+                                    })}
                                 </div>
                             </div>
 

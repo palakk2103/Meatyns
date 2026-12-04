@@ -16,6 +16,7 @@ import {
   normalizeMobile,
 } from "../../utils/smsHelpers.js";
 import { assertPilotAllowedPhone } from "../../utils/customerPilotAccess.js";
+import { getDeliveryApprovalState } from "../../utils/deliveryApproval.js";
 
 const SUPPORTED_USER_TYPES = ["Admin", "Seller", "Customer", "Delivery"];
 const SUPPORTED_PURPOSES = ["LOGIN", "SIGNUP", "PASSWORD_RESET"];
@@ -160,15 +161,35 @@ async function markAccountVerified(account, userType) {
 
   account.lastLogin = new Date();
 
-  if ("isVerified" in account) {
-    account.isVerified = true;
-  }
-  if (userType === "Seller" && "phoneVerified" in account) {
-    account.phoneVerified = true;
+  if (userType === "Delivery") {
+    if ("phoneVerified" in account) {
+      account.phoneVerified = true;
+    }
+  } else {
+    if ("isVerified" in account) {
+      account.isVerified = true;
+    }
+    if (userType === "Seller" && "phoneVerified" in account) {
+      account.phoneVerified = true;
+    }
   }
 
   await account.save();
   return account;
+}
+
+function assertDeliveryApprovedForLogin(account, userType) {
+  if (userType !== "Delivery" || !account) return;
+  const { applicationStatus, isApproved } = getDeliveryApprovalState(account);
+  if (!isApproved) {
+    const error = new Error(
+      applicationStatus === "rejected"
+        ? "Your delivery partner application was rejected. Please contact support."
+        : "Your delivery partner account is under admin review.",
+    );
+    error.statusCode = 403;
+    throw error;
+  }
 }
 
 export async function sendSmsOtp({ mobile, userType, purpose, ipAddress = "unknown" }) {
@@ -256,6 +277,7 @@ export async function verifySmsOtp({ mobile, otp, userType, purpose, ipAddress =
       let token = null;
       let sanitizedAccount = null;
       if (account && (purpose === "LOGIN" || purpose === "PASSWORD_RESET")) {
+        assertDeliveryApprovedForLogin(account, userType);
         const verifiedAccount = await markAccountVerified(account, userType);
         token = buildToken(verifiedAccount, userType);
         sanitizedAccount = sanitizeAccount(verifiedAccount);
@@ -324,6 +346,7 @@ export async function verifySmsOtp({ mobile, otp, userType, purpose, ipAddress =
   let sanitizedAccount = null;
 
   if (account && (purpose === "LOGIN" || purpose === "PASSWORD_RESET")) {
+    assertDeliveryApprovedForLogin(account, userType);
     const verifiedAccount = await markAccountVerified(account, userType);
     token = buildToken(verifiedAccount, userType);
     sanitizedAccount = sanitizeAccount(verifiedAccount);

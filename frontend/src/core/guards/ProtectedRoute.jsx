@@ -51,6 +51,32 @@ const ProtectedRoute = ({ children }) => {
         }
     }
 
+    if (location.pathname.startsWith('/delivery')) {
+        const rawStatus = user?.applicationStatus;
+        const applicationStatus =
+            rawStatus && rawStatus !== 'pending'
+                ? rawStatus
+                : (user?.isVerified ? 'approved' : 'pending');
+        const isApprovedDelivery =
+            Boolean(user) &&
+            user.isVerified === true &&
+            applicationStatus === 'approved';
+
+        if (!isApprovedDelivery) {
+            return (
+                <Navigate
+                    to="/delivery/pending-approval"
+                    state={{
+                        approvalRequired: true,
+                        applicationStatus,
+                        rejectionReason: user?.rejectionReason || '',
+                    }}
+                    replace
+                />
+            );
+        }
+    }
+
     return <>{children}</>;
 };
 

@@ -82,7 +82,29 @@ const deliverySchema = new mongoose.Schema(
             default: false,
         },
 
+        phoneVerified: {
+            type: Boolean,
+            default: false,
+        },
 
+        applicationStatus: {
+            type: String,
+            enum: ["pending", "approved", "rejected"],
+        },
+
+        reviewedAt: {
+            type: Date,
+        },
+
+        reviewedBy: {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: "Admin",
+        },
+
+        rejectionReason: {
+            type: String,
+            trim: true,
+        },
 
         isOnline: {
             type: Boolean,

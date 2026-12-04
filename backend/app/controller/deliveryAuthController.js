@@ -8,6 +8,7 @@ import { checkLoginOtp, createLoginOtp, isTestOtpIdentifier, LOGIN_OTP_TTL_MINUT
 import { sendLoginOtpEmail, useRealEmailOTP } from "../services/emailService.js";
 import { uploadToCloudinary } from "../services/mediaService.js";
 import { clearRiderPresence } from "../services/firebaseService.js";
+import { getDeliveryApprovalState } from "../utils/deliveryApproval.js";
 
 const generateToken = (delivery) =>
     jwt.sign(
@@ -36,6 +37,26 @@ export const signupDelivery = async (req, res) => {
 
         if (delivery && delivery.isVerified) {
             return handleResponse(res, 400, "Delivery partner already exists");
+        }
+
+        const existingApproval = getDeliveryApprovalState(delivery);
+        if (
+            delivery &&
+            delivery.phoneVerified &&
+            existingApproval.applicationStatus === "pending"
+        ) {
+            return handleResponse(
+                res,
+                403,
+                "Your registration is already submitted and under admin review.",
+                {
+                    approvalRequired: true,
+                    requiresApproval: true,
+                    applicationStatus: "pending",
+                    isVerified: false,
+                    rejectionReason: "",
+                }
+            );
         }
 
         let otp = generateOTP();
@@ -92,6 +113,11 @@ export const signupDelivery = async (req, res) => {
                 pan: panUrl,
                 drivingLicense: dlUrl,
             },
+            isVerified: false,
+            isOnline: false,
+            phoneVerified: false,
+            applicationStatus: "pending",
+            rejectionReason: null,
             otp,
             otpExpiry: Date.now() + 5 * 60 * 1000,
         };
@@ -140,6 +166,8 @@ export const loginDelivery = async (req, res) => {
                     email: normalizedEmail,
                     phone: `+9198${Date.now().toString().slice(-8)}`,
                     isVerified: true,
+                    phoneVerified: true,
+                    applicationStatus: "approved",
                     isOnline: true,
                     vehicleType: "bike",
                 });
@@ -152,13 +180,15 @@ export const loginDelivery = async (req, res) => {
                     name: "Test Partner",
                     phone,
                     isVerified: true,
+                    phoneVerified: true,
+                    applicationStatus: "approved",
                     isOnline: true,
                     vehicleType: "bike",
                 });
             }
         }
 
-        if (!delivery || !delivery.isVerified) {
+        if (!delivery) {
             return handleResponse(res, 404, "Delivery partner not found");
         }
 
@@ -221,10 +251,49 @@ export const verifyDeliveryOTP = async (req, res) => {
             return handleResponse(res, 400, check.message);
         }
 
-        delivery.isVerified = true;
-        delivery.isOnline = true; // Auto-activate delivery boy on login
+        const wasPhoneVerified = delivery.phoneVerified === true;
+        delivery.phoneVerified = true;
         delivery.otp = undefined;
         delivery.otpExpiry = undefined;
+
+        const { applicationStatus, isApproved, rejectionReason } =
+            getDeliveryApprovalState(delivery);
+
+        if (!isApproved) {
+            delivery.isOnline = false;
+            await delivery.save();
+
+            if (!wasPhoneVerified) {
+                return handleResponse(
+                    res,
+                    200,
+                    "Registration submitted! Your account is under admin review.",
+                    {
+                        requiresApproval: true,
+                        approvalRequired: true,
+                        applicationStatus,
+                        isVerified: false,
+                        rejectionReason,
+                        delivery,
+                    }
+                );
+            }
+
+            const approvalMessage =
+                applicationStatus === "rejected"
+                    ? "Your delivery partner application was rejected. Please contact support."
+                    : "Your delivery partner account is under admin review.";
+
+            return handleResponse(res, 403, approvalMessage, {
+                requiresApproval: true,
+                approvalRequired: true,
+                applicationStatus,
+                isVerified: false,
+                rejectionReason,
+            });
+        }
+
+        delivery.isOnline = true; // Auto-activate approved delivery boy on login
         delivery.lastLogin = new Date();
 
         await delivery.save();
@@ -261,6 +330,24 @@ export const loginDeliveryWithPassword = async (req, res) => {
         const isMatch = await delivery.comparePassword(password);
         if (!isMatch) {
             return handleResponse(res, 401, "Invalid email or password");
+        }
+
+        const { applicationStatus, isApproved, rejectionReason } =
+            getDeliveryApprovalState(delivery);
+
+        if (!isApproved) {
+            const approvalMessage =
+                applicationStatus === "rejected"
+                    ? "Your delivery partner application was rejected. Please contact support."
+                    : "Your delivery partner account is under admin review.";
+
+            return handleResponse(res, 403, approvalMessage, {
+                requiresApproval: true,
+                approvalRequired: true,
+                applicationStatus,
+                isVerified: false,
+                rejectionReason,
+            });
         }
 
         delivery.isOnline = true;

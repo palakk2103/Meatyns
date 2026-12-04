@@ -5,7 +5,7 @@ import getPagination from "../../utils/pagination.js";
 
 export const getDeliveryPartners = async (req, res) => {
   try {
-    const { status, verified } = req.query;
+    const { status, verified, search } = req.query;
     const query = {};
 
     if (status === "online") {
@@ -16,8 +16,22 @@ export const getDeliveryPartners = async (req, res) => {
 
     if (verified === "true") {
       query.isVerified = true;
+      query.applicationStatus = { $ne: "rejected" };
     } else if (verified === "false") {
       query.isVerified = false;
+      query.applicationStatus = { $ne: "rejected" };
+      query.phoneVerified = { $ne: false };
+    }
+
+    const trimmedSearch = String(search || "").trim();
+    if (trimmedSearch) {
+      const escaped = trimmedSearch.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      const regex = new RegExp(escaped, "i");
+      query.$or = [
+        { name: regex },
+        { phone: regex },
+        { email: regex },
+      ];
     }
 
     const { page, limit, skip } = getPagination(req, {
@@ -51,7 +65,15 @@ export const approveDeliveryPartner = async (req, res) => {
     const { id } = req.params;
     const rider = await Delivery.findByIdAndUpdate(
       id,
-      { isVerified: true },
+      {
+        $set: {
+          isVerified: true,
+          applicationStatus: "approved",
+          reviewedAt: new Date(),
+          reviewedBy: req.user?.id || null,
+          rejectionReason: null,
+        },
+      },
       { new: true },
     );
 
@@ -68,7 +90,21 @@ export const approveDeliveryPartner = async (req, res) => {
 export const rejectDeliveryPartner = async (req, res) => {
   try {
     const { id } = req.params;
-    const rider = await Delivery.findByIdAndDelete(id);
+    const reason = String(req.body?.reason || "").trim();
+    const rider = await Delivery.findByIdAndUpdate(
+      id,
+      {
+        $set: {
+          isVerified: false,
+          isOnline: false,
+          applicationStatus: "rejected",
+          reviewedAt: new Date(),
+          reviewedBy: req.user?.id || null,
+          rejectionReason: reason,
+        },
+      },
+      { new: true },
+    );
 
     if (!rider) {
       return handleResponse(res, 404, "Rider not found");
@@ -77,7 +113,8 @@ export const rejectDeliveryPartner = async (req, res) => {
     return handleResponse(
       res,
       200,
-      "Rider application rejected and removed",
+      "Rider application rejected",
+      rider,
     );
   } catch (error) {
     return handleResponse(res, 500, error.message);

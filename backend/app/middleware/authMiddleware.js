@@ -1,8 +1,10 @@
 import jwt from "jsonwebtoken";
 import handleResponse from "../utils/helper.js";
 import Seller from "../models/seller.js";
+import Delivery from "../models/delivery.js";
 import logger from "../services/logger.js";
 import { hasAdminPermission, isSuperAdmin } from "../constants/rbac.js";
+import { getDeliveryApprovalState } from "../utils/deliveryApproval.js";
 
 function extractJwtFromHeaders(req) {
   const authHeader = String(req.headers.authorization || "").trim();
@@ -161,5 +163,44 @@ export const requireApprovedSeller = async (req, res, next) => {
     next();
   } catch (error) {
     return handleResponse(res, 500, "Unable to validate seller approval status");
+  }
+};
+
+/* ===============================
+   Ensure delivery partner is approved by admin before accessing operational routes
+================================ */
+export const requireApprovedDelivery = async (req, res, next) => {
+  try {
+    if (req.user?.role !== "delivery") {
+      return next();
+    }
+
+    const delivery = await Delivery.findById(req.user.id)
+      .select("isVerified applicationStatus rejectionReason")
+      .lean();
+
+    if (!delivery) {
+      return handleResponse(res, 401, "Delivery partner account not found");
+    }
+
+    const { applicationStatus, isApproved, rejectionReason } =
+      getDeliveryApprovalState(delivery);
+
+    if (!isApproved) {
+      const message =
+        applicationStatus === "rejected"
+          ? "Delivery partner application rejected. Please contact admin support."
+          : "Delivery partner account is under admin review.";
+
+      return handleResponse(res, 403, message, {
+        applicationStatus,
+        isVerified: delivery.isVerified === true,
+        rejectionReason,
+      });
+    }
+
+    next();
+  } catch (error) {
+    return handleResponse(res, 500, "Unable to validate delivery approval status");
   }
 };

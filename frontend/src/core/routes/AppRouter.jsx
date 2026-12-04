@@ -21,6 +21,7 @@ const Auth = lazy(() => import('../../modules/seller/pages/Auth'));
 const ApplicationPending = lazy(() => import('../../modules/seller/pages/ApplicationPending'));
 const AdminAuth = lazy(() => import('../../modules/admin/pages/AdminAuth'));
 const DeliveryAuth = lazy(() => import('../../modules/delivery/pages/DeliveryAuth'));
+const DeliveryApplicationPending = lazy(() => import('../../modules/delivery/pages/DeliveryApplicationPending'));
 const CustomerAuth = lazy(() => import('../../modules/customer/pages/CustomerAuth'));
 const SellerPrivacyPage = lazy(() => import('../../modules/seller/pages/SellerPrivacyPage'));
 const SellerSupportPage = lazy(() => import('../../modules/seller/pages/SellerSupportPage'));
@@ -170,6 +171,10 @@ const AppRouter = () => {
                 {
                     path: 'delivery/auth',
                     element: <DeliveryAuth />,
+                },
+                {
+                    path: 'delivery/pending-approval',
+                    element: <DeliveryApplicationPending />,
                 },
                 {
                     path: 'delivery/privacy',
