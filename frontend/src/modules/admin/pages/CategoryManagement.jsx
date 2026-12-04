@@ -32,6 +32,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { adminApi } from "../services/adminApi";
 import { toast } from "sonner";
 import { compressImage } from "@/core/utils/imageCompression";
+import CategoryCityPicker, { CityBadge } from "../components/catalog/CategoryCityPicker";
 
 const makeSlug = (value) =>
   String(value || "")
@@ -62,6 +63,7 @@ const CategoryManagement = () => {
     metaTitle: "",
     metaDescription: "",
     canonicalUrl: "",
+    cities: [],
   });
   const [catImageFile, setCatImageFile] = useState(null);
   const [catImagePreview, setCatImagePreview] = useState(null);
@@ -80,6 +82,7 @@ const CategoryManagement = () => {
     metaTitle: "",
     metaDescription: "",
     canonicalUrl: "",
+    cities: [],
   });
   const [subImageFile, setSubImageFile] = useState(null);
   const [subImagePreview, setSubImagePreview] = useState(null);
@@ -237,6 +240,7 @@ const CategoryManagement = () => {
         metaTitle: cat.metaTitle || "",
         metaDescription: cat.metaDescription || "",
         canonicalUrl: cat.canonicalUrl || "",
+        cities: Array.isArray(cat.cities) ? cat.cities : [],
       });
       setCatImagePreview(cat.image || null);
       setCatImageFile(null);
@@ -253,6 +257,7 @@ const CategoryManagement = () => {
         metaTitle: "",
         metaDescription: "",
         canonicalUrl: "",
+        cities: [],
       });
       setCatImagePreview(null);
       setCatImageFile(null);
@@ -275,6 +280,7 @@ const CategoryManagement = () => {
         metaTitle: sub.metaTitle || "",
         metaDescription: sub.metaDescription || "",
         canonicalUrl: sub.canonicalUrl || "",
+        cities: Array.isArray(sub.cities) ? sub.cities : [],
       });
       setSubImagePreview(sub.image || null);
       setSubImageFile(null);
@@ -294,6 +300,7 @@ const CategoryManagement = () => {
         metaTitle: "",
         metaDescription: "",
         canonicalUrl: "",
+        cities: [],
       });
       setSubImagePreview(null);
       setSubImageFile(null);
@@ -320,6 +327,7 @@ const CategoryManagement = () => {
       data.append("metaTitle", catFormData.metaTitle?.trim() || "");
       data.append("metaDescription", catFormData.metaDescription?.trim() || "");
       data.append("canonicalUrl", catFormData.canonicalUrl?.trim() || "");
+      data.append("cities", JSON.stringify(catFormData.cities || []));
 
       if (catImageFile) {
         const compressed = await compressImage(catImageFile);
@@ -368,6 +376,7 @@ const CategoryManagement = () => {
       data.append("metaTitle", subFormData.metaTitle?.trim() || "");
       data.append("metaDescription", subFormData.metaDescription?.trim() || "");
       data.append("canonicalUrl", subFormData.canonicalUrl?.trim() || "");
+      data.append("cities", JSON.stringify(subFormData.cities || []));
 
       if (subImageFile) {
         const compressed = await compressImage(subImageFile);
@@ -665,6 +674,7 @@ const CategoryManagement = () => {
                           >
                             {category.status}
                           </span>
+                          <CityBadge cities={category.cities} />
                         </div>
 
                         <p className="text-xs text-slate-400 line-clamp-1 mt-0.5">
@@ -879,12 +889,12 @@ const CategoryManagement = () => {
       {/* ──── CREATE / EDIT CATEGORY MODAL ──── */}
       <AnimatePresence>
         {isCatModalOpen && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in duration-200">
+          <div className="fixed inset-0 z-50 flex items-start justify-center p-4 overflow-y-auto bg-slate-900/60 backdrop-blur-sm animate-in fade-in duration-200">
             <motion.div
               initial={{ scale: 0.95, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
               exit={{ scale: 0.95, opacity: 0 }}
-              className="bg-white rounded-3xl shadow-2xl max-w-lg w-full overflow-hidden border border-slate-100"
+              className="bg-white rounded-3xl shadow-2xl max-w-lg w-full my-auto overflow-hidden border border-slate-100"
             >
               <div className="p-6 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
                 <div className="flex items-center space-x-2.5">
@@ -1000,6 +1010,13 @@ const CategoryManagement = () => {
                     </select>
                   </div>
                 </div>
+
+                {/* Sold in cities (empty = all cities) */}
+                <CategoryCityPicker
+                  value={catFormData.cities}
+                  onChange={(cities) => setCatFormData({ ...catFormData, cities })}
+                  inheritedNote="Subcategories follow this setting."
+                />
 
                 {/* Image Upload */}
                 <div className="space-y-1.5">
@@ -1126,12 +1143,12 @@ const CategoryManagement = () => {
       {/* ──── CREATE / EDIT SUBCATEGORY MODAL ──── */}
       <AnimatePresence>
         {isSubModalOpen && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in duration-200">
+          <div className="fixed inset-0 z-50 flex items-start justify-center p-4 overflow-y-auto bg-slate-900/60 backdrop-blur-sm animate-in fade-in duration-200">
             <motion.div
               initial={{ scale: 0.95, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
               exit={{ scale: 0.95, opacity: 0 }}
-              className="bg-white rounded-3xl shadow-2xl max-w-lg w-full overflow-hidden border border-slate-100"
+              className="bg-white rounded-3xl shadow-2xl max-w-lg w-full my-auto overflow-hidden border border-slate-100"
             >
               <div className="p-6 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
                 <div className="flex items-center space-x-2.5">
@@ -1253,6 +1270,16 @@ const CategoryManagement = () => {
                     </select>
                   </div>
                 </div>
+
+                {/* Sold in cities (empty = same as parent category) */}
+                <CategoryCityPicker
+                  value={subFormData.cities}
+                  onChange={(cities) => setSubFormData({ ...subFormData, cities })}
+                  parentCities={
+                    mainCategories.find((c) => String(c._id) === String(subFormData.parentId))?.cities || []
+                  }
+                  inheritedNote="A city limit on the parent category applies here too."
+                />
 
                 {/* Image Upload */}
                 <div className="space-y-1.5">
