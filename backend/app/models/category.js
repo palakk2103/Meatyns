@@ -94,6 +94,12 @@ const categorySchema = new mongoose.Schema(
       type: Number,
       default: 0,
     },
+    // Cities (lower-cased store city) where this category and everything
+    // under it is sold. Empty = every city. See categoryCityService.js.
+    cities: {
+      type: [String],
+      default: [],
+    },
     metaTitle: {
       type: String,
       trim: true,
