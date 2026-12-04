@@ -1,2 +1,5 @@
 branch_structure.json
 node_modules
+
+# Playwright MCP test output (screenshots, console logs, snapshots)
+.playwright-mcp/
