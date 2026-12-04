@@ -40,7 +40,8 @@ export const customerApi = {
   getWalletTransactions: (params) =>
     getWithDedupe("/customer/transactions", params),
   getCategories: async (params) => {
-    const res = await getWithDedupe("/categories", params, { ttl: 60 * 1000 });
+    // Location decides the city, so categories limited to other cities are left out.
+    const res = await getWithDedupe("/categories", withCustomerLocation(params), { ttl: 60 * 1000 });
     if (res?.data?.success) {
       const isTree = Boolean(params?.tree === true || params?.tree === "true");
       const rawData = res.data.results || res.data.result || [];

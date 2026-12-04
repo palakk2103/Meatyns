@@ -82,6 +82,7 @@ import {
   enqueueProductRemoval,
 } from "../services/searchSyncService.js";
 import { syncProductToAllSellers } from "../services/catalogSyncService.js";
+import { buildCityCategoryFilter, isProductHiddenForItsStore } from "../services/categoryCityService.js";
 import { buildKey, getOrSet, getTTL, invalidate } from "../services/cacheService.js";
 import { uploadToCloudinary } from "../services/mediaService.js";
 import logger from "../services/logger.js";
@@ -439,6 +440,7 @@ export const getProducts = async (req, res) => {
 
     const requestedSellerIds = parseSellerIdFilters({ sellerId, sellerIds });
     const coords = parseCustomerCoordinates({ lat, lng });
+    let customerSellerIds = [];
     if (coords.valid) {
       const nearbySellerIds = await getNearbySellerIdsForCustomer(
         coords.lat,
@@ -452,6 +454,7 @@ export const getProducts = async (req, res) => {
           : nearbySellerIds;
 
         if (finalSellerIds.length > 0) {
+          customerSellerIds = finalSellerIds;
           query.sellerId =
             finalSellerIds.length === 1
               ? finalSellerIds[0]
@@ -540,6 +543,9 @@ export const getProducts = async (req, res) => {
     if (enforceRadius) {
       finalQuery.status = "active";
       finalQuery = { $and: [finalQuery, getApprovedOrLegacyFilter()] };
+      // Categories limited to other cities (e.g. Grocery only in Kolhapur).
+      const cityFilter = await buildCityCategoryFilter(customerSellerIds);
+      if (cityFilter) finalQuery.$and.push(cityFilter);
     } else {
       if (status && status !== "all") {
         finalQuery.status = status;
@@ -1539,6 +1545,10 @@ export const getProductById = async (req, res) => {
       if (!nearbySellerSet.has(sellerIdForProduct)) {
         return handleResponse(res, 404, "Product not available in your area");
       }
+    }
+
+    if (enforceRadius && (await isProductHiddenForItsStore(product))) {
+      return handleResponse(res, 404, "Product not available in your area");
     }
 
     return handleResponse(

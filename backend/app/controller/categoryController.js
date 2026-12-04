@@ -9,6 +9,17 @@ import mongoose from "mongoose";
 import { invalidateCategoryName } from "../services/entityNameCache.js";
 import { buildSearchRegex } from "../utils/regex.js";
 import { slugify } from "../utils/slugify.js";
+import {
+  clearCategoryCityCache,
+  filterCategoryList,
+  filterCategoryTree,
+  getHiddenCategoryIds,
+  getSellerCity,
+  hasCityLimits,
+  listStoreCities,
+  parseCityList,
+} from "../services/categoryCityService.js";
+import { parseCustomerCoordinates, resolveSelectedSellerForCustomer } from "../services/customerVisibilityService.js";
 
 function normalizeUrl(value) {
   if (!value || typeof value !== "string") return "";
@@ -19,6 +30,49 @@ function normalizeUrl(value) {
   }
   return normalized;
 }
+
+// Customer requests send the delivery location (lat/lng): categories limited
+// to other cities are then left out. No location (admin, seller) = all.
+async function resolveHiddenCategoriesForRequest(query = {}) {
+  const coords = parseCustomerCoordinates(query);
+  if (!coords.valid || !(await hasCityLimits())) return null;
+  const selected = await resolveSelectedSellerForCustomer(coords.lat, coords.lng);
+  const city = selected?.sellerId ? await getSellerCity(selected.sellerId) : "";
+  return getHiddenCategoryIds(city);
+}
+
+// A change of category cities changes which products customers may see.
+async function onCategoryCitiesChanged({ resync = false } = {}) {
+  clearCategoryCityCache();
+  await Promise.all([
+    invalidate(buildKey("catalog", "productList", "*")),
+    invalidate(buildKey("catalog", "product", "*")),
+    invalidate("cache:search:*"),
+    invalidate("cache:offersections:public:*"),
+  ]).catch((err) => console.warn("[Category] City cache invalidation failed:", err.message));
+  if (resync) {
+    // A city added to the list: copy the category's products to that city's stores.
+    import("../services/catalogSyncService.js")
+      .then(({ syncCatalogToAllSellers }) => syncCatalogToAllSellers())
+      .catch((err) =>
+      console.warn("[Category] Catalogue sync after city change failed:", err.message),
+    );
+  }
+}
+
+const sameCities = (a = [], b = []) =>
+  a.length === b.length && [...a].sort().join("|") === [...b].sort().join("|");
+
+/* ===============================
+   STORE CITIES (admin picker)
+ ================================ */
+export const getStoreCities = async (req, res) => {
+  try {
+    return handleResponse(res, 200, "Store cities fetched", await listStoreCities());
+  } catch (error) {
+    return handleResponse(res, 500, error.message);
+  }
+};
 
 function categoryCacheKey({ tree = false, type = "all" } = {}) {
   return buildKey("catalog", "categories", `${tree ? "tree" : "flat"}:${type || "all"}`);
@@ -75,13 +129,14 @@ async function generateUniqueCategorySlug(text, excludeCategoryId = null) {
 export const getCategories = async (req, res) => {
   try {
     const { flat, tree, type, status, withCounts } = req.query;
+    const hiddenForCity = await resolveHiddenCategoriesForRequest(req.query);
 
     if (tree === "true") {
       const cacheKey = categoryCacheKey({ tree: true, type: type || "header" });
       const categories = await getOrSet(
         cacheKey,
         async () => {
-          const selectFields = "name slug image iconId type parentId headerColor headerFontColor headerIconColor displayOrder status description metaTitle metaDescription canonicalUrl ogImage";
+          const selectFields = "name slug image iconId type parentId cities headerColor headerFontColor headerIconColor displayOrder status description metaTitle metaDescription canonicalUrl ogImage";
           // Without an explicit type, also surface orphan categories/subcategories
           // (no parent) as roots so they stay selectable in product forms.
           const treeQuery = type
@@ -107,7 +162,7 @@ export const getCategories = async (req, res) => {
         },
         getTTL("categories"),
       );
-      return handleResponse(res, 200, "Category tree fetched", categories);
+      return handleResponse(res, 200, "Category tree fetched", filterCategoryTree(categories, hiddenForCity));
     }
 
     const pageParam = req.query.page;
@@ -200,7 +255,7 @@ export const getCategories = async (req, res) => {
       }));
 
       return handleResponse(res, 200, "Categories fetched successfully", {
-        items,
+        items: filterCategoryList(items, hiddenForCity),
         page,
         limit,
         total,
@@ -277,14 +332,14 @@ export const getCategories = async (req, res) => {
         productCount: prodCountsMap[String(item._id)] || 0,
       }));
 
-      return handleResponse(res, 200, "Categories fetched successfully", categoriesWithCounts);
+      return handleResponse(res, 200, "Categories fetched successfully", filterCategoryList(categoriesWithCounts, hiddenForCity));
     }
 
     return handleResponse(
       res,
       200,
       "Categories fetched successfully",
-      rawCategories,
+      filterCategoryList(rawCategories, hiddenForCity),
     );
   } catch (error) {
     return handleResponse(res, 500, error.message);
@@ -313,6 +368,9 @@ export const createCategory = async (req, res) => {
 
     if (categoryData.displayOrder !== undefined) {
       categoryData.displayOrder = Number(categoryData.displayOrder) || 0;
+    }
+    if (Object.prototype.hasOwnProperty.call(req.body, "cities")) {
+      categoryData.cities = parseCityList(req.body.cities);
     }
     
     // Handle Images
@@ -361,6 +419,9 @@ export const createCategory = async (req, res) => {
 
 
     const category = await Category.create(categoryData);
+    if (category.cities?.length) {
+      await onCategoryCitiesChanged();
+    }
     
     invalidate("cache:catalog:categories:*").catch(err => {
       console.warn("[Category] Cache invalidation failed:", err.message);
@@ -400,6 +461,9 @@ export const updateCategory = async (req, res) => {
     if (categoryData.displayOrder !== undefined) {
       categoryData.displayOrder = Number(categoryData.displayOrder) || 0;
     }
+    if (Object.prototype.hasOwnProperty.call(req.body, "cities")) {
+      categoryData.cities = parseCityList(req.body.cities);
+    }
 
     if (req.file) {
       try {
@@ -420,7 +484,7 @@ export const updateCategory = async (req, res) => {
         if (req.body.image && typeof req.body.image === 'object') delete categoryData.image;
     }
 
-    const existing = await Category.findById(id).select("type parentId name slug image").lean();
+    const existing = await Category.findById(id).select("type parentId name slug image cities").lean();
     if (!existing) return handleResponse(res, 404, "Category not found");
 
     const hasParentId = Object.prototype.hasOwnProperty.call(categoryData, "parentId");
@@ -450,6 +514,14 @@ export const updateCategory = async (req, res) => {
     );
 
     if (!updatedCategory) return handleResponse(res, 404, "Category not found");
+
+    const oldCities = parseCityList(existing.cities);
+    const newCities = parseCityList(updatedCategory.cities);
+    if (!sameCities(oldCities, newCities)) {
+      // Opening to a new city (or to all cities) needs that city's stores to get the products.
+      const opened = newCities.length === 0 || newCities.some((c) => !oldCities.includes(c));
+      await onCategoryCitiesChanged({ resync: opened && oldCities.length > 0 });
+    }
 
     // Old image is removed only after the DB update succeeded (no-op for Cloudinary URLs).
     if (existing.image && existing.image !== updatedCategory.image) {

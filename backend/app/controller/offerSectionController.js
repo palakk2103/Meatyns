@@ -6,6 +6,7 @@ import {
 } from "../services/customerVisibilityService.js";
 import { buildKey, getOrSet, getTTL } from "../services/cacheService.js";
 import { getApprovedOrLegacyFilter } from "../services/productModerationService.js";
+import { getHiddenCategoryIds, getSellerCity } from "../services/categoryCityService.js";
 
 export const getPublicOfferSections = async (req, res) => {
   try {
@@ -33,6 +34,11 @@ export const getPublicOfferSections = async (req, res) => {
           coords.lng,
         );
         const nearbySellerSet = new Set(nearbySellerIds.map(String));
+        // Categories limited to other cities (e.g. Grocery only in Kolhapur).
+        const hidden = await getHiddenCategoryIds(
+          nearbySellerIds.length ? await getSellerCity(nearbySellerIds[0]) : "",
+        );
+        const isHiddenId = (v) => hidden.has(String(v?._id || v || ""));
 
         const sections = await OfferSection.find({ status: "active" })
           .sort({ order: 1, createdAt: 1 })
@@ -41,7 +47,7 @@ export const getPublicOfferSections = async (req, res) => {
           .populate("sellerIds", "shopName name logo")
           .populate({
             path: "productIds",
-            select: "name slug price salePrice mainImage stock unit sellerId status approvalStatus",
+            select: "name slug price salePrice mainImage stock unit sellerId status approvalStatus headerId categoryId subcategoryId",
             match: {
               status: "active",
               ...getApprovedOrLegacyFilter(),
@@ -49,7 +55,9 @@ export const getPublicOfferSections = async (req, res) => {
           })
           .lean();
 
-        return sections.map((section) => {
+        return sections
+          .filter((section) => !(section.categoryId && isHiddenId(section.categoryId)))
+          .map((section) => {
           const sellerIds = Array.isArray(section.sellerIds)
             ? section.sellerIds.filter((seller) => {
                 const sid = String(seller?._id || seller || "");
@@ -60,12 +68,19 @@ export const getPublicOfferSections = async (req, res) => {
           const productIds = Array.isArray(section.productIds)
             ? section.productIds.filter((product) => {
                 const sid = String(product?.sellerId?._id || product?.sellerId || "");
-                return sid && nearbySellerSet.has(sid);
+                return (
+                  sid &&
+                  nearbySellerSet.has(sid) &&
+                  ![product.headerId, product.categoryId, product.subcategoryId].some(isHiddenId)
+                );
               })
             : [];
 
           return {
             ...section,
+            ...(Array.isArray(section.categoryIds)
+              ? { categoryIds: section.categoryIds.filter((c) => !isHiddenId(c)) }
+              : {}),
             sellerIds,
             productIds,
           };

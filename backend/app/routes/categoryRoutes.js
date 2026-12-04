@@ -5,7 +5,8 @@ import {
     updateCategory,
     deleteCategory,
     deleteBulkCategories,
-    deleteAllCategories
+    deleteAllCategories,
+    getStoreCities
 } from "../controller/categoryController.js";
 import { verifyToken, allowRoles } from "../middleware/authMiddleware.js";
 import multer from "multer";
@@ -17,6 +18,9 @@ const router = express.Router();
 
 // Public route to get categories
 router.get("/", getCategories);
+
+// Admin: store cities for the "sold in cities" picker
+router.get("/store-cities", verifyToken, allowRoles("admin"), getStoreCities);
 
 // Admin only routes
 router.post(
