@@ -179,12 +179,18 @@ const DeliveryAuth = () => {
     try {
       setLoading(true);
       if (mode === "login") {
-        if (!loginEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(loginEmail)) {
-          toast.error("Please enter a valid email address");
+        // [RESTORE: delivery-email-login] email OTP login disabled — phone + OTP only
+        // if (!loginEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(loginEmail)) {
+        //   toast.error("Please enter a valid email address");
+        //   return;
+        // }
+        // const res = await deliveryApi.sendLoginOtp({ email: loginEmail.trim().toLowerCase() });
+        if (loginPhone.length !== 10 || !/^[6-9]/.test(loginPhone)) {
+          toast.error("Please enter a valid 10-digit mobile number");
           return;
         }
-        const res = await deliveryApi.sendLoginOtp({ email: loginEmail.trim().toLowerCase() });
-        toast.success(res.data?.message || "OTP sent to your email!");
+        const res = await deliveryApi.sendLoginOtp({ phone: loginPhone });
+        toast.success(res.data?.message || "OTP sent to your phone!");
         if (res.data?.result?.mockOtp) {
           toast.info(`Mock OTP: ${res.data.result.mockOtp}`, { duration: 10000 });
         }
@@ -197,7 +203,7 @@ const DeliveryAuth = () => {
         formData.append("name", signupName.trim());
         formData.append("phone", signupPhone);
         formData.append("vehicleType", signupVehicle);
-        formData.append("email", signupEmail);
+        // [RESTORE: delivery-signup-email] formData.append("email", signupEmail);
         formData.append("address", signupAddress);
         formData.append("vehicleNumber", signupVehicleNumber);
         formData.append("drivingLicenseNumber", signupDLNumber);
@@ -232,8 +238,9 @@ const DeliveryAuth = () => {
     setLoading(true);
     try {
       const otpString = otp.join("");
-      const payload = mode === "login" 
-        ? { email: loginEmail.trim().toLowerCase(), otp: otpString }
+      // [RESTORE: delivery-email-login] login used { email: loginEmail.trim().toLowerCase(), otp: otpString }
+      const payload = mode === "login"
+        ? { phone: loginPhone, otp: otpString }
         : { phone: signupPhone, otp: otpString };
       const response = await deliveryApi.verifyOtp(payload);
       const { token, delivery } = response.data.result;
@@ -370,9 +377,9 @@ const DeliveryAuth = () => {
                 </h1>
                 <p className="text-gray-500 text-xs sm:text-sm mt-1 max-w-[260px] mx-auto">
                   {step === "otp"
-                    ? `Enter the 4-digit code sent to ${mode === "login" ? loginEmail : `+91 ${signupPhone}`}`
+                    ? `Enter the 4-digit code sent to +91 ${mode === "login" ? loginPhone : signupPhone}`
                     : mode === "login"
-                      ? "Login with your registered email address"
+                      ? "Login with your registered mobile number"
                       : `Step ${signupStep} of 4: ${signupStep === 1 ? "Personal Info" : signupStep === 2 ? "Vehicle Info" : signupStep === 3 ? "Bank Info" : "Documents"}`}
                 </p>
               </motion.div>
@@ -484,6 +491,7 @@ const DeliveryAuth = () => {
                             </div>
                           </div>
 
+                          {/* [RESTORE: delivery-signup-email] Email field disabled — phone only
                           <div className="space-y-1.5">
                             <label className="text-xs font-black text-gray-400 uppercase tracking-widest ml-1">Email Address</label>
                             <div className="relative">
@@ -497,6 +505,7 @@ const DeliveryAuth = () => {
                               />
                             </div>
                           </div>
+                          */}
 
                           <div className="space-y-1.5">
                             <label className="text-xs font-black text-gray-400 uppercase tracking-widest ml-1">Permanent Address</label>
@@ -513,7 +522,8 @@ const DeliveryAuth = () => {
 
                           <button
                             onClick={() => {
-                              if (!signupName || !signupPhone || !signupEmail || !signupAddress || !profileImageFile) {
+                              // [RESTORE: delivery-signup-email] email was also required here (!signupEmail)
+                              if (!signupName || !signupPhone || !signupAddress || !profileImageFile) {
                                 toast.error("Please fill all personal information fields and upload photo");
                                 return;
                               }
@@ -521,10 +531,11 @@ const DeliveryAuth = () => {
                                 toast.error("Please enter a valid 10-digit Indian mobile number");
                                 return;
                               }
-                              if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(signupEmail)) {
-                                toast.error("Please enter a valid email address");
-                                return;
-                              }
+                              // [RESTORE: delivery-signup-email]
+                              // if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(signupEmail)) {
+                              //   toast.error("Please enter a valid email address");
+                              //   return;
+                              // }
                               setSignupStep(2);
                             }}
                             className="w-full py-4 bg-black text-white rounded-2xl text-sm font-black tracking-widest uppercase shadow-lg shadow-brand-200 hover:bg-brand-700 transition-all flex items-center justify-center gap-2"
@@ -929,8 +940,45 @@ const DeliveryAuth = () => {
                   {/* ────────── LOGIN MODE ────────── */}
                   {mode === "login" && (
                     <div className="space-y-4">
+                        <form
+                          onSubmit={(e) => { e.preventDefault(); handleSendOtp(); }}
+                          className="space-y-3.5"
+                        >
+                          <div className="space-y-1.5">
+                            <label className="text-xs font-black text-gray-400 uppercase tracking-widest ml-1">
+                              Phone Number
+                            </label>
+                            <div className="relative">
+                              <Phone className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-300 w-4 h-4" />
+                              <span className="absolute left-10 top-1/2 -translate-y-1/2 text-gray-500 font-bold text-sm border-r border-gray-200 pr-2.5">+91</span>
+                              <input
+                                type="tel"
+                                inputMode="numeric"
+                                value={loginPhone}
+                                onChange={(e) => setLoginPhone(e.target.value.replace(/\D/g, "").replace(/^[^6-9]+/, "").slice(0, 10))}
+                                maxLength={10}
+                                className="w-full pl-24 pr-4 py-3.5 bg-gray-50 border border-gray-100 rounded-2xl text-sm font-bold text-gray-900 focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-400 transition-all placeholder:text-gray-300"
+                                placeholder="00000 00000"
+                              />
+                            </div>
+                          </div>
+
+                          <button
+                            type="submit"
+                            disabled={loading || loginPhone.length !== 10}
+                            className="w-full py-4 bg-black text-white rounded-2xl text-sm font-black tracking-widest uppercase shadow-lg shadow-brand-200 hover:bg-brand-700 hover:scale-[1.01] active:scale-[0.99] transition-all flex items-center justify-center gap-2 mt-2 disabled:opacity-60"
+                          >
+                            {loading ? (
+                              <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                            ) : (
+                              <>Send OTP <ArrowRight className="w-4 h-4" /></>
+                            )}
+                          </button>
+                        </form>
+
+                        {/* [RESTORE: delivery-email-password-login] Email + password login disabled — phone + OTP only
                         <form onSubmit={handlePasswordLogin} className="space-y-3.5">
-                          {/* Email */}
+                          {/* Email *\/}
                           <div className="space-y-1.5">
                             <label className="text-xs font-black text-gray-400 uppercase tracking-widest ml-1">
                               Email Address
@@ -948,7 +996,7 @@ const DeliveryAuth = () => {
                             </div>
                           </div>
 
-                          {/* Password */}
+                          {/* Password *\/}
                           <div className="space-y-1.5">
                             <label className="text-xs font-black text-gray-400 uppercase tracking-widest ml-1">
                               Password
@@ -985,6 +1033,7 @@ const DeliveryAuth = () => {
                             )}
                           </button>
                         </form>
+                        */}
 
                       {/* Legal Agreement Footer for Login */}
                       <p className="text-center text-xs text-gray-400 font-semibold pt-4">

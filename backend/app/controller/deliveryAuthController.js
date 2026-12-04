@@ -146,6 +146,16 @@ export const loginDelivery = async (req, res) => {
             }
         } else {
             delivery = await Delivery.findOne({ phone });
+            if (!delivery && isTestOtpIdentifier(phone)) {
+                // Auto-create a delivery partner ONLY for configured test phones
+                delivery = await Delivery.create({
+                    name: "Test Partner",
+                    phone,
+                    isVerified: true,
+                    isOnline: true,
+                    vehicleType: "bike",
+                });
+            }
         }
 
         if (!delivery || !delivery.isVerified) {

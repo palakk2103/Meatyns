@@ -107,12 +107,18 @@ const DeliverySlideButton = ({
 
       // Display user-friendly error messages
       if (errorCode === "PROXIMITY_OUT_OF_RANGE") {
-        const details = error.response?.data?.error?.details;
-        const distance = details?.currentDistance;
-        const range = details?.requiredRange || "0-120m";
+        // Backend only raises this when the rider is FARTHER than the allowed
+        // radius (it never rejects for being too close), and it sends the
+        // distance inside the message text rather than a `details` object.
+        const details = structured.details || error.response?.data?.error?.details;
+        const msgText = String(structured.message || respData.message || "");
+        const distMatch = msgText.match(/Current distance:\s*(\d+)\s*m/i);
+        const radiusMatch = msgText.match(/within\s*(\d+)\s*meters/i);
+        const distance = details?.currentDistance ?? (distMatch ? Number(distMatch[1]) : null);
+        const radius = radiusMatch ? `${radiusMatch[1]}m` : (details?.requiredRange || "120m");
 
         toast.error(
-          `You are too ${distance > 120 ? "far" : "close"}. You must be within ${range} of the delivery location.`,
+          `You are too far from the delivery location${distance != null ? ` (${Math.round(distance)}m away)` : ""}. Please be within ${radius} to generate the OTP.`,
           { duration: 5000 }
         );
       } else if (errorCode === "LOCATION_REQUIRED" || errorCode === "LOCATION_STALE") {
