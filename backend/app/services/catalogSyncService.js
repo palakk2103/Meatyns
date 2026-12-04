@@ -4,6 +4,7 @@ import { buildKey, invalidate, delPattern } from "./cacheService.js";
 import { enqueueProductIndex } from "./searchSyncService.js";
 import logger from "./logger.js";
 import { applyCityPriceToProduct, findCityPrice } from "./cityPricingService.js";
+import { isProductHiddenInCity } from "./categoryCityService.js";
 
 /**
  * Business rule: every approved store sells the full Meatyns catalogue.
@@ -129,16 +130,20 @@ export async function syncCatalogToSeller(sellerId, { dryRun = false, templates 
   const owned = await Product.find({ sellerId }).select("name").lean();
   const ownedNames = new Set(owned.map((p) => normalizeName(p.name)));
 
+  // A category limited to other cities is not copied to this store.
+  const seller = await Seller.findById(sellerId).select("city").lean();
   const missing = [];
   for (const [key, template] of catalog) {
-    if (!ownedNames.has(key)) missing.push(template);
+    if (ownedNames.has(key)) continue;
+    // eslint-disable-next-line no-await-in-loop
+    if (await isProductHiddenInCity(template, seller?.city || "")) continue;
+    missing.push(template);
   }
 
   if (dryRun || !missing.length) {
     return { sellerId: String(sellerId), missing: missing.map((t) => t.name), created: 0 };
   }
 
-  const seller = await Seller.findById(sellerId).select("city").lean();
   const copies = [];
   for (const template of missing) {
     // eslint-disable-next-line no-await-in-loop

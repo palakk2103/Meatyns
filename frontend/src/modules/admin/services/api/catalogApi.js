@@ -18,6 +18,8 @@ export const adminCatalogApi = {
     deleteBulkCategories: (data) =>
         axiosInstance.delete('/admin/categories/bulk', { data }),
     getParentUnits: () => axiosInstance.get('/admin/categories?flat=true'),
+    // Store cities for the "sold only in these cities" picker
+    getStoreCities: () => axiosInstance.get('/admin/categories/store-cities'),
 
     // Daily carcass report
     getDailyStock: (params) => axiosInstance.get('/admin/daily-stock', { params }),

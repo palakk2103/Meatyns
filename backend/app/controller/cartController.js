@@ -12,6 +12,7 @@ import {
   remapCartItemsToSeller,
   resolveSelectedSellerForCustomer,
 } from "../services/customerVisibilityService.js";
+import { isProductHiddenForItsStore } from "../services/categoryCityService.js";
 
 const CART_POPULATE_FIELDS =
   "name slug price salePrice mainImage stock status headerId categoryId subcategoryId sellerId variants unit unitValue orderIncrement minOrderQty maxOrderQty isScheduled scheduleDays availableFromTime availableToTime tieredPricing";
@@ -33,7 +34,7 @@ async function getCustomerVisibleProductById(productId) {
     _id: productId,
     ...CUSTOMER_VISIBLE_PRODUCT_MATCH,
   })
-    .select("_id name isScheduled scheduleDays availableFromTime availableToTime scheduleStartDate scheduleEndDate minOrderQty maxOrderQty orderIncrement unit stock stockMode isAvailable variants")
+    .select("_id name sellerId headerId categoryId subcategoryId isScheduled scheduleDays availableFromTime availableToTime scheduleStartDate scheduleEndDate minOrderQty maxOrderQty orderIncrement unit stock stockMode isAvailable variants")
     .lean();
 }
 
@@ -85,6 +86,10 @@ export const addToCart = async (req, res) => {
     const customerVisibleProduct = await getCustomerVisibleProductById(productId);
     if (!customerVisibleProduct) {
       return handleResponse(res, 404, "Product is not available for purchase");
+    }
+    // Category limited to other cities (e.g. Grocery only in Kolhapur).
+    if (await isProductHiddenForItsStore(customerVisibleProduct)) {
+      return handleResponse(res, 404, "Product is not available in your city");
     }
 
     const scheduleCheck = evaluateProductAvailability(customerVisibleProduct);
