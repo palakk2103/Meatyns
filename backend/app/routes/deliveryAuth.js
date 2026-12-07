@@ -12,7 +12,10 @@ import {
   getDeliveryStats,
   getDeliveryEarnings,
   getDeliveryCodCashSummary,
-  submitDeliveryCodCashToAdmin,
+  // [DISABLED - COD pay without payment]
+  // submitDeliveryCodCashToAdmin,
+  createDeliveryCodRemittance,
+  verifyDeliveryCodRemittance,
   getMyDeliveryOrders,
   requestWithdrawal,
   updateDeliveryLocation,
@@ -49,7 +52,13 @@ router.delete("/account", verifyToken, allowRoles("delivery"), deleteDeliveryAcc
 router.get("/stats", verifyToken, requireApprovedDelivery, getDeliveryStats);
 router.get("/earnings", verifyToken, requireApprovedDelivery, getDeliveryEarnings);
 router.get("/cod/summary", verifyToken, allowRoles("delivery"), requireApprovedDelivery, getDeliveryCodCashSummary);
-router.post("/cod/pay", verifyToken, allowRoles("delivery"), requireApprovedDelivery, submitDeliveryCodCashToAdmin);
+// [DISABLED - COD pay without payment] marked cash as handed over with no payment.
+// To restore: uncomment, and uncomment submitDeliveryCodCashToAdmin in deliveryController.js.
+// router.post("/cod/pay", verifyToken, allowRoles("delivery"), requireApprovedDelivery, submitDeliveryCodCashToAdmin);
+// Rider can pay COD cash to the admin online, or hand the cash to the
+// order's outlet (routes/codCashRoutes.js) when it has no online money.
+router.post("/cod/pay/create", verifyToken, allowRoles("delivery"), requireApprovedDelivery, createDeliveryCodRemittance);
+router.post("/cod/pay/verify", verifyToken, allowRoles("delivery"), requireApprovedDelivery, verifyDeliveryCodRemittance);
 router.get("/wallet/summary", verifyToken, allowRoles("delivery"), requireApprovedDelivery, getRiderWalletSummaryController);
 router.get(
   "/order-history",

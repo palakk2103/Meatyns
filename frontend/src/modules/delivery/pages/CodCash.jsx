@@ -13,6 +13,18 @@ function safeMoney(value) {
   return Number.isFinite(num) ? num : 0;
 }
 
+function loadRazorpay() {
+  if (window.Razorpay) return Promise.resolve();
+  return new Promise((resolve, reject) => {
+    const script = document.createElement("script");
+    script.src = "https://checkout.razorpay.com/v1/checkout.js";
+    script.async = true;
+    script.onload = () => resolve();
+    script.onerror = () => reject(new Error("Failed to load Razorpay"));
+    document.body.appendChild(script);
+  });
+}
+
 const CodCash = () => {
   const [loading, setLoading] = React.useState(true);
   const [paying, setPaying] = React.useState(false);
@@ -85,21 +97,85 @@ const CodCash = () => {
       return;
     }
 
+    // [DISABLED - COD pay without payment] old flow marked cash as handed
+    // over with no money moving. Restore with the backend /cod/pay route.
+    // try {
+    //   setPaying(true);
+    //   const res = await deliveryApi.payCodCashToAdmin({
+    //     amount: enteredPayAmount,
+    //   });
+    //   const result = res.data?.result || {};
+    //   toast.success(
+    //     `Submitted ${RUPEE}${safeMoney(result.totalSubmitted).toLocaleString()} to admin`,
+    //   );
+    //   await fetchSummary();
+    // } catch (error) {
+    //   toast.error(error?.response?.data?.message || "Failed to submit COD cash");
+    // } finally {
+    //   setPaying(false);
+    // }
+
+    setPaying(true);
     try {
-      setPaying(true);
-      const res = await deliveryApi.payCodCashToAdmin({
-        amount: enteredPayAmount,
-      });
-      const result = res.data?.result || {};
-      toast.success(
-        `Submitted ${RUPEE}${safeMoney(result.totalSubmitted).toLocaleString()} to admin`,
-      );
-      await fetchSummary();
+      const res = await deliveryApi.createCodPayment({ amount: enteredPayAmount });
+      const order = res.data?.result || {};
+      await loadRazorpay();
+      openCheckout(order);
     } catch (error) {
-      toast.error(error?.response?.data?.message || "Failed to submit COD cash");
-    } finally {
+      toast.error(
+        error?.response?.data?.message || error?.message || "Could not start payment",
+      );
       setPaying(false);
     }
+  };
+
+  const openCheckout = (order) => {
+    const rzp = new window.Razorpay({
+      key: order.key || import.meta.env.VITE_RAZORPAY_KEY_ID || "",
+      amount: order.amountPaise,
+      currency: order.currency || "INR",
+      order_id: order.gatewayOrderId,
+      name: "Meatyns",
+      description: "COD cash payment to admin",
+      handler: async (response) => {
+        try {
+          const verifyRes = await deliveryApi.verifyCodPayment({
+            razorpay_order_id: response.razorpay_order_id,
+            razorpay_payment_id: response.razorpay_payment_id,
+            razorpay_signature: response.razorpay_signature,
+          });
+          const result = verifyRes.data?.result || {};
+          toast.success(
+            `Paid ${RUPEE}${safeMoney(result.totalSubmitted).toLocaleString()} to admin`,
+          );
+          if (safeMoney(result.unsettledAmount) > 0) {
+            toast.warning(
+              `${RUPEE}${safeMoney(result.unsettledAmount).toLocaleString()} extra was paid. Admin will refund it.`,
+            );
+          }
+        } catch (error) {
+          toast.error(
+            error?.response?.data?.message ||
+              "Payment received but not confirmed yet. It will update automatically.",
+          );
+        } finally {
+          setPaying(false);
+          await fetchSummary();
+        }
+      },
+      modal: {
+        ondismiss: () => {
+          setPaying(false);
+          toast.info("Payment cancelled");
+        },
+      },
+      theme: { color: "#EA580C" },
+    });
+    rzp.on("payment.failed", (resp) => {
+      setPaying(false);
+      toast.error(resp?.error?.description || "Payment failed. Please try again.");
+    });
+    rzp.open();
   };
 
   return (
@@ -214,12 +290,15 @@ const CodCash = () => {
                       disabled={paying || enteredPayAmount <= 0}
                       className="shrink-0"
                     >
-                      {paying ? "Paying..." : "Pay Admin"}
+                      {paying ? "Paying..." : "Pay Online"}
                     </Button>
                   </div>
                   <p className="text-xs text-gray-600 mt-2">
                     Max you can pay right now: {RUPEE}
                     {safeMoney(payableNowAmount).toLocaleString()}
+                  </p>
+                  <p className="text-xs text-gray-600 mt-1">
+                    Paying in cash? Hand it to the admin; it updates here once they record it.
                   </p>
                   {payableNowAmount <= 0 && (
                     <p className="text-xs text-orange-700 mt-1">

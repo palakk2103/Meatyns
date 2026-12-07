@@ -412,22 +412,24 @@ const LiveTrackingMap = memo(({
 
       {/* 3. Floating Overlay Cards */}
       <div className="absolute top-4 left-4 right-4 z-40 flex justify-between items-start">
-        <motion.div
-          initial={{ y: -20, opacity: 0 }}
-          animate={{ y: 0, opacity: 1 }}
-          className="bg-white/90 backdrop-blur-md rounded-2xl p-3 shadow-lg border border-white/50 flex items-center gap-3">
-          <div className="h-10 w-10 bg-brand-50 rounded-xl flex items-center justify-center text-primary">
-            <Clock size={20} strokeWidth={2.5} />
-          </div>
-          <div>
-            <p className="text-[10px] font-bold text-gray-500 uppercase tracking-wider">
-              Arriving in
-            </p>
-            <h2 className="text-xl font-black text-gray-900 leading-none">
-              {eta}
-            </h2>
-          </div>
-        </motion.div>
+        {eta ? (
+          <motion.div
+            initial={{ y: -20, opacity: 0 }}
+            animate={{ y: 0, opacity: 1 }}
+            className="bg-white/90 backdrop-blur-md rounded-2xl p-3 shadow-lg border border-white/50 flex items-center gap-3">
+            <div className="h-10 w-10 bg-brand-50 rounded-xl flex items-center justify-center text-primary">
+              <Clock size={20} strokeWidth={2.5} />
+            </div>
+            <div>
+              <p className="text-[10px] font-bold text-gray-500 uppercase tracking-wider">
+                Arriving in
+              </p>
+              <h2 className="text-xl font-black text-gray-900 leading-none">
+                {eta}
+              </h2>
+            </div>
+          </motion.div>
+        ) : <span />}
         <button
           type="button"
           className="bg-white/90 backdrop-blur-md rounded-full px-3 py-2 shadow-lg border border-white/50 cursor-pointer hover:bg-white transition-colors flex items-center gap-1.5 text-[10px] font-bold text-slate-700"

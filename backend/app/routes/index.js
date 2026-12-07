@@ -26,7 +26,8 @@ import walletRoute from "./walletRoutes.js";
 import flashDealRoute from "./flashDealRoutes.js";
 import metaRoute from "./metaRoutes.js";
 import posIntegrationRoute from "./posIntegrationRoutes.js";
-import subscriptionRoute from "./subscriptionRoutes.js";
+// [DISABLED - subscriptions] To restore: uncomment this import and the /subscriptions mount below.
+// import subscriptionRoute from "./subscriptionRoutes.js";
 import referralRoute from "./referralRoutes.js";
 import recipeRoute from "./recipeRoutes.js";
 import comboRoute from "./comboRoutes.js";
@@ -42,7 +43,21 @@ import {
 
 import express from "express";
 import { cityPricingAdminRouter } from "./cityPricingRoutes.js";
+import {
+  deliveryConfigAdminRouter,
+  deliveryConfigSellerRouter,
+  delhiveryWebhookRouter,
+} from "./deliveryConfigRoutes.js";
+import {
+  paymentConfigAdminRouter,
+  paymentConfigSellerRouter,
+} from "./paymentConfigRoutes.js";
 import { salesReportAdminRouter, salesReportSellerRouter } from "./salesReportRoutes.js";
+import {
+  codCashRiderRouter,
+  codCashSellerRouter,
+  codCashAdminRouter,
+} from "./codCashRoutes.js";
 
 const setupRoutes = (app) => {
     const router = express.Router();
@@ -52,6 +67,10 @@ const setupRoutes = (app) => {
     app.use("/metrics", metricsRoute);
 
     router.use("/customer", customerRoute);
+    // COD cash: rider -> outlet -> admin share (mounted before /delivery, /seller, /admin)
+    router.use("/delivery/cod-outlets", codCashRiderRouter);
+    router.use("/seller/cod-cash", codCashSellerRouter);
+    router.use("/admin/cod-cash", codCashAdminRouter);
     router.use("/delivery", deliveryRoute);
     // categoryRoute is mounted twice on purpose:
     //   /admin/categories → admin category management (auth enforced inside the router)
@@ -65,6 +84,11 @@ const setupRoutes = (app) => {
     router.use("/admin/daily-stock", dailyStockAdminRoute);
     router.use("/seller/daily-stock", dailyStockSellerRoute);
     router.use("/admin/city-pricing", cityPricingAdminRouter);
+    router.use("/admin/delivery-config", deliveryConfigAdminRouter);
+    router.use("/seller/delivery-config", deliveryConfigSellerRouter);
+    router.use("/admin/payment-config", paymentConfigAdminRouter);
+    router.use("/seller/payment-config", paymentConfigSellerRouter);
+    router.use("/webhooks/delhivery", delhiveryWebhookRouter);
     router.use("/admin/sales-report", salesReportAdminRouter);
     router.use("/seller/sales-report", salesReportSellerRouter);
     router.use("/admin", adminRoute);
@@ -102,7 +126,8 @@ const setupRoutes = (app) => {
     router.use("/meta", metaRoute);
     router.use("/v1/integrations/pos", posIntegrationRoute);
     router.use("/integrations/pos", posIntegrationRoute);
-    router.use("/subscriptions", subscriptionRoute);
+    // [DISABLED - subscriptions]
+    // router.use("/subscriptions", subscriptionRoute);
     router.use("/referrals", referralRoute);
     router.use("/recipes", recipeRoute);
     router.use("/combos", comboRoute);

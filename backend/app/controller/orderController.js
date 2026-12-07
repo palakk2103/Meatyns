@@ -20,8 +20,12 @@ import {
   customerCancelV2,
   startReturnPickupBroadcast,
   removeReturnPickupTimeoutJob,
+  adminAssignRiderAtomic,
 } from "../services/orderWorkflowService.js";
+import { listAssignableRiders } from "../services/deliveryNearbyService.js";
+import { requireCanonicalOrderId } from "../utils/orderLookup.js";
 import { applyDeliveredSettlement } from "../services/orderSettlement.js";
+import { listDueScheduledOrders, listUnconfirmedScheduledOrders } from "../services/scheduledOrderService.js";
 import {
   freezeFinancialSnapshot,
   reverseOrderFinanceOnCancellation,
@@ -515,6 +519,13 @@ export const updateOrderStatus = async (req, res) => {
     if (deliveryBoyId && !isAdmin) {
       return handleResponse(res, 403, "Only admin can assign a delivery partner");
     }
+    if (deliveryBoyId && order.deliveryFulfillment?.mode === "THIRD_PARTY") {
+      return handleResponse(
+        res,
+        409,
+        "This order is delivered by the third-party partner for its city. Our riders cannot be assigned to it.",
+      );
+    }
     if (status && status !== oldStatus && ["delivered", "cancelled"].includes(oldStatus)) {
       return handleResponse(res, 409, `Order is already ${oldStatus} and cannot be changed`);
     }
@@ -523,9 +534,37 @@ export const updateOrderStatus = async (req, res) => {
     }
     // -----------------------------
 
+    if (status === "packed" && oldStatus !== "packed") {
+      if (order.workflowStatus === WORKFLOW_STATUS.SELLER_ACCEPTED) {
+        return handleResponse(
+          res,
+          409,
+          "This advance order has not been started yet. Accept its reminder (1 hour before the slot) first.",
+        );
+      }
+      if (
+        order.deliveryFulfillment?.mode === "THIRD_PARTY" &&
+        order.workflowStatus === WORKFLOW_STATUS.SELLER_PENDING
+      ) {
+        return handleResponse(res, 409, "Accept the order before marking it packed.");
+      }
+    }
+
     if (status) {
       order.status = status;
       order.orderStatus = status;
+    }
+    // v2 orders: keep the workflow state in step for the final states, so a
+    // cancelled order stops showing up as "waiting for a rider" (riders could
+    // otherwise still see / accept it) and a delivered one reads as delivered.
+    if (order.workflowVersion >= 2 && status !== oldStatus) {
+      if (status === "cancelled") {
+        order.workflowStatus = WORKFLOW_STATUS.CANCELLED;
+        if (!order.cancelledBy) order.cancelledBy = role === "seller" ? "seller" : "admin";
+        if (!order.cancelReason) order.cancelReason = `Cancelled by ${role}`;
+      } else if (status === "delivered") {
+        order.workflowStatus = WORKFLOW_STATUS.DELIVERED;
+      }
     }
     if (deliveryBoyId) order.deliveryBoy = deliveryBoyId;
 
@@ -590,6 +629,39 @@ export const updateOrderStatus = async (req, res) => {
         userId: order.customer,
         sellerId: order.seller,
       });
+
+      // Stop any rider search still running for this order (timeouts,
+      // broadcast cards in the delivery app). Never blocks the cancel.
+      if (order.workflowVersion >= 2) {
+        try {
+          const wf = await import("../services/orderWorkflowService.js");
+          const { default: DeliveryAssignment } = await import("../models/deliveryAssignment.js");
+          await wf.removeSellerTimeoutJob?.(canonicalOrderId);
+          const attempts = Math.max(order.deliverySearchMeta?.attempt || 1, 1);
+          for (let a = 1; a <= attempts; a += 1) {
+            await wf.removeDeliveryTimeoutJob?.(canonicalOrderId, a);
+          }
+          await DeliveryAssignment.updateMany(
+            { orderId: canonicalOrderId, status: { $in: ["broadcasting", "assigned"] } },
+            { $set: { status: "cancelled" } },
+          );
+          await retractDeliveryBroadcastForOrder(canonicalOrderId, null);
+        } catch (cleanupErr) {
+          logger.warn("updateOrderStatus rider-search cleanup failed", {
+            scope: "updateOrderStatus",
+            orderId: canonicalOrderId,
+            error: cleanupErr.message,
+          });
+        }
+      }
+
+      // Third-party delivery: cancel the partner's order too (never throws).
+      if (order.deliveryFulfillment?.mode === "THIRD_PARTY") {
+        const { cancelThirdPartyForOrder } = await import(
+          "../services/thirdPartyDelivery/thirdPartyDispatchService.js"
+        );
+        await cancelThirdPartyForOrder(order._id, { source: "admin" });
+      }
     }
 
     // Handle Confirmation/Delivery (Settle Transaction for Demo)
@@ -635,6 +707,19 @@ export const updateOrderStatus = async (req, res) => {
         customerId: order.customer,
         userId: order.customer,
         sellerId: order.seller,
+      });
+    }
+
+    // Third-party city: the partner's rider is called when the order is packed.
+    // Runs in the background; failures are stored and retried by the sweep.
+    if (status === "packed" && order.deliveryFulfillment?.mode === "THIRD_PARTY") {
+      const { dispatchThirdPartyOrder } = await import(
+        "../services/thirdPartyDelivery/thirdPartyDispatchService.js"
+      );
+      setImmediate(() => {
+        dispatchThirdPartyOrder(canonicalOrderId, { source: "packed" }).catch((e) =>
+          logger.error("Third-party dispatch after packing failed", { orderId: canonicalOrderId, error: e.message }),
+        );
       });
     }
 
@@ -1315,6 +1400,48 @@ export const updateReturnStatus = async (req, res) => {
 /* ===============================
    GET SELLER ORDERS
 ================================ */
+/* Advance orders whose "1 hour before the slot" reminder is due. */
+export const getDueScheduledOrders = async (req, res) => {
+  try {
+    const items = await listDueScheduledOrders(req.user.id);
+    return handleResponse(res, 200, "Due advance orders", { items });
+  } catch (error) {
+    return handleResponse(res, error.statusCode || 500, error.message);
+  }
+};
+
+/* Admin: advance orders the store has not started, close to their slot. */
+export const getUnconfirmedScheduledOrders = async (req, res) => {
+  try {
+    const items = await listUnconfirmedScheduledOrders();
+    return handleResponse(res, 200, "Advance orders not started", { items });
+  } catch (error) {
+    return handleResponse(res, error.statusCode || 500, error.message);
+  }
+};
+
+/* Admin: riders to choose from for an order still without one. */
+export const getAssignableRiders = async (req, res) => {
+  try {
+    const orderId = await requireCanonicalOrderId(req.params.orderId);
+    const order = await Order.findOne({ orderId }).select("seller").lean();
+    if (!order) return handleResponse(res, 404, "Order not found");
+    const items = await listAssignableRiders(order.seller);
+    return handleResponse(res, 200, "Delivery partners", { items });
+  } catch (error) {
+    return handleResponse(res, error.statusCode || 500, error.message);
+  }
+};
+
+export const assignRider = async (req, res) => {
+  try {
+    await adminAssignRiderAtomic(req.params.orderId, req.body?.deliveryBoyId);
+    return handleResponse(res, 200, "Delivery partner assigned");
+  } catch (error) {
+    return handleResponse(res, error.statusCode || 500, error.message);
+  }
+};
+
 export const getSellerOrders = async (req, res) => {
   try {
     const { id: userId, role } = req.user;

@@ -13,7 +13,10 @@ export const deliveryApi = {
   getStats: () => axiosInstance.get("/delivery/stats"),
   getEarnings: () => axiosInstance.get("/delivery/earnings"),
   getCodCashSummary: () => axiosInstance.get("/delivery/cod/summary"),
-  payCodCashToAdmin: (data) => axiosInstance.post("/delivery/cod/pay", data),
+  // [DISABLED - COD pay without payment] old endpoint; restore with backend route.
+  // payCodCashToAdmin: (data) => axiosInstance.post("/delivery/cod/pay", data),
+  createCodPayment: (data) => axiosInstance.post("/delivery/cod/pay/create", data),
+  verifyCodPayment: (data) => axiosInstance.post("/delivery/cod/pay/verify", data),
   getWalletSummary: () => axiosInstance.get("/delivery/wallet/summary"),
   getOrderHistory: (params, config = {}) =>
     axiosInstance.get("/delivery/order-history", { params, ...config }),

@@ -1,4 +1,5 @@
 import { normalizeServiceRadiusKm } from "./customerVisibilityService.js";
+import { getThirdPartyDeliveryFee } from "./thirdPartyDelivery/thirdPartyQuoteService.js";
 import mongoose from "mongoose";
 import Seller from "../models/seller.js";
 import Category from "../models/category.js";
@@ -437,6 +438,42 @@ function applyWalletAllocationToSellerBreakdowns(
   });
 }
 
+/**
+ * Third-party city: charge the partner's quote instead of our km / slab fee.
+ * No rider of ours delivers, so there is no rider pay; the partner's fare is
+ * the logistics cost.
+ */
+function applyThirdPartyFee(breakdown, quote) {
+  const oldFee = round2(Number(breakdown.deliveryFeeCharged || 0));
+  const fee = quote.fee == null ? oldFee : round2(quote.fee);
+  const diff = round2(fee - oldFee);
+  const cost = quote.providerFare == null ? fee : round2(quote.providerFare);
+
+  breakdown.deliveryFeeCharged = fee;
+  breakdown.grossTotal = round2(Number(breakdown.grossTotal || 0) + diff);
+  breakdown.grandTotal = round2(Number(breakdown.grandTotal || 0) + diff);
+  breakdown.payableAmount = breakdown.grandTotal;
+  breakdown.riderPayoutBase = 0;
+  breakdown.riderPayoutDistance = 0;
+  breakdown.riderPayoutBonus = 0;
+  breakdown.riderPayoutTotal = round2(Number(breakdown.riderTipAmount || 0));
+  breakdown.platformLogisticsMargin = round2(
+    fee + Number(breakdown.handlingFeeCharged || 0) - cost,
+  );
+  breakdown.platformTotalEarning = round2(
+    Number(breakdown.adminProductCommissionTotal || 0) + breakdown.platformLogisticsMargin,
+  );
+  breakdown.snapshots = {
+    ...(breakdown.snapshots || {}),
+    deliveryFeeBreakdown: {
+      finalDeliveryFee: fee,
+      thirdParty: true,
+      providerFare: quote.providerFare,
+      citySlabApplied: false,
+    },
+  };
+}
+
 export async function buildCheckoutPricingSnapshot({
   orderItems = [],
   address = {},
@@ -607,8 +644,14 @@ export async function buildCheckoutPricingSnapshot({
       zone,
       sellerCity,
     });
+    const thirdParty = await getThirdPartyDeliveryFee({
+      sellerId,
+      location: normalizeLocation(address?.location),
+      address,
+    });
     sellerBreakdownEntries.push({
       sellerId,
+      thirdParty,
       distanceKm,
       zone: zone ? { id: zone._id, name: zone.name, priority: zone.priority } : null,
       items: sellerItems,
@@ -628,12 +671,21 @@ export async function buildCheckoutPricingSnapshot({
   // matching the frontend math).
   // Free delivery now comes only from a free-delivery coupon; the old
   // cart-value threshold and minimum-order rules are no longer applied.
+  // Runs after handling fees so the margin below stays correct.
+  for (const entry of sellerBreakdownEntries) {
+    if (entry.thirdParty) applyThirdPartyFee(entry.breakdown, entry.thirdParty);
+  }
+  // Third-party delivery is always payable: no free-delivery coupon on it.
+  const freeDeliveryEntries = sellerBreakdownEntries.filter((entry) => !entry.thirdParty);
+  if (freeDeliveryEntries.length === 0) applyFreeDelivery = false;
   if (applyFreeDelivery) {
-    applyFreeDeliveryToSellerBreakdowns(sellerBreakdownEntries, {
+    applyFreeDeliveryToSellerBreakdowns(freeDeliveryEntries, {
       keepCitySlabFees: false,
     });
   }
-  allocateCheckoutTipToSellerBreakdowns(sellerBreakdownEntries, tipAmount);
+  // No tip on third-party orders: there is no rider of ours to receive it.
+  const ownEntries = sellerBreakdownEntries.filter((entry) => !entry.thirdParty);
+  if (ownEntries.length) allocateCheckoutTipToSellerBreakdowns(ownEntries, tipAmount);
   // Audit Phase 4 (C-1): subtract wallet redemption from each seller's
   // grandTotal proportionate to their share. No-op when the flag is off.
   applyWalletAllocationToSellerBreakdowns(sellerBreakdownEntries, walletAmount);
@@ -665,6 +717,8 @@ export async function buildCheckoutPricingSnapshot({
       (entry) => entry?.breakdown?.snapshots?.deliveryFeeBreakdown?.citySlabApplied,
     );
   aggregateBreakdown.deliveryMethod = deliveryMethod;
+  // Lets the app hide the rider tip and the per-km line.
+  aggregateBreakdown.thirdPartyDelivery = ownEntries.length === 0;
 
   return {
     hydratedItems,

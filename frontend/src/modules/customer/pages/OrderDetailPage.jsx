@@ -981,6 +981,59 @@ const OrderDetailPage = () => {
     );
   }
 
+  // A partner such as Delhivery gives us no arrival time, so none is shown.
+  const isThirdParty = order.deliveryFulfillment?.mode === "THIRD_PARTY";
+  // Used by both the mobile and the desktop layout.
+  const thirdPartyCard = isThirdParty && status !== "delivered" && status !== "cancelled" && (
+            <motion.div
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              className="bg-white rounded-3xl p-5 shadow-sm border border-violet-100"
+            >
+              <div className="flex items-center gap-3">
+                <div className="h-11 w-11 rounded-full bg-violet-50 flex items-center justify-center">
+                  <Truck size={20} className="text-violet-700" />
+                </div>
+                <div className="flex-1">
+                  <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Delivery partner</p>
+                  <h3 className="font-bold text-slate-900">
+                    {order.deliveryFulfillment.provider === "delhivery" ? "Delhivery" : "Our delivery partner"}
+                  </h3>
+                  <p className="text-xs text-slate-600 mt-0.5">
+                    {order.deliveryFulfillment.partner?.name
+                      ? `Rider: ${order.deliveryFulfillment.partner.name}${order.deliveryFulfillment.partner.vehicleNumber ? ` · ${order.deliveryFulfillment.partner.vehicleNumber}` : ""}`
+                      : "A rider will be assigned shortly"}
+                  </p>
+                </div>
+                {order.deliveryFulfillment.partner?.phone && (
+                  <a
+                    href={`tel:${order.deliveryFulfillment.partner.phone}`}
+                    className="h-11 w-11 rounded-full bg-violet-50 flex items-center justify-center"
+                    aria-label="Call rider"
+                  >
+                    <Phone size={18} className="text-violet-700" />
+                  </a>
+                )}
+              </div>
+              {order.deliveryFulfillment.dropOtp && (
+                <div className="mt-4 rounded-2xl bg-violet-50 p-3 text-center">
+                  <p className="text-xs font-semibold text-violet-800">Share this code with the rider at delivery</p>
+                  <p className="mt-1 text-3xl font-black tracking-[0.4em] text-violet-900">{order.deliveryFulfillment.dropOtp}</p>
+                </div>
+              )}
+              {order.deliveryFulfillment.trackingUrl && (
+                <a
+                  href={order.deliveryFulfillment.trackingUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="mt-3 block w-full rounded-2xl bg-violet-600 py-2.5 text-center text-sm font-bold text-white"
+                >
+                  Track live on Delhivery
+                </a>
+              )}
+            </motion.div>
+          );
+
   return (
     <div className="min-h-screen bg-gradient-to-b from-slate-50 to-white pb-24 font-sans">
       {/* Mobile View - 100% Unchanged */}
@@ -1120,7 +1173,7 @@ const OrderDetailPage = () => {
             >
               <LiveTrackingMap
                 status={order.workflowStatus || order.status}
-                eta={estimatedArrival.arrivingInText}
+                eta={isThirdParty ? null : estimatedArrival.arrivingInText}
                 riderName={order.deliveryBoy?.name || "Delivery Partner"}
                 riderLocation={liveLocation}
                 sellerLocation={sellerLocation}
@@ -1143,6 +1196,7 @@ const OrderDetailPage = () => {
               estimatedArrivalText={estimatedArrival.arrivalTimeText}
               arrivingInText={estimatedArrival.arrivingInText}
               totalDistanceText={estimatedArrival.totalDistanceText}
+              hideEta={isThirdParty}
             />
           )}
 
@@ -1151,6 +1205,8 @@ const OrderDetailPage = () => {
             orderId={order?.orderId || orderId}
             checkoutGroupId={order?.checkoutGroupId || orderId}
           />
+
+          {thirdPartyCard}
 
           {/* Delivery Partner Card - Redesigned */}
           {order.deliveryBoy && status !== "delivered" && status !== "cancelled" && (
@@ -1534,7 +1590,7 @@ const OrderDetailPage = () => {
                       <div className="bg-[#E7F7ED] border border-[#C5EBD2] text-[#15803D] rounded-2xl px-4 py-2 text-right">
                         <p className="text-xs font-bold leading-tight">Out for Delivery</p>
                         <p className="text-[11px] text-[#15803D]/80 font-medium">
-                          {estimatedArrival?.arrivingInText ? `Expected in ${estimatedArrival.arrivingInText}` : 'Expected in 14 mins'}
+                          {isThirdParty ? 'On the way with our partner' : estimatedArrival?.arrivingInText ? `Expected in ${estimatedArrival.arrivingInText}` : 'Expected in 14 mins'}
                         </p>
                       </div>
                     );
@@ -1652,7 +1708,7 @@ const OrderDetailPage = () => {
                 <div className="rounded-2xl overflow-hidden shadow-xs border border-[#ede5df] bg-white">
                   <LiveTrackingMap
                     status={order.workflowStatus || order.status}
-                    eta={estimatedArrival.arrivingInText}
+                    eta={isThirdParty ? null : estimatedArrival.arrivingInText}
                     riderName={order.deliveryBoy?.name || "Delivery Partner"}
                     riderLocation={liveLocation}
                     sellerLocation={sellerLocation}
@@ -1667,6 +1723,8 @@ const OrderDetailPage = () => {
                   />
                 </div>
               )}
+
+              {thirdPartyCard}
 
               {/* Delivery OTP Display (Desktop) */}
               <DeliveryOtpDisplay

@@ -11,6 +11,7 @@ import {
   getOrderSocket,
   onDeliveryBroadcast,
   onDeliveryBroadcastWithdrawn,
+  onDeliveryAssigned,
 } from "@/core/services/orderSocket";
 import {
   loadHandledIncomingOrderIds,
@@ -524,6 +525,8 @@ const DeliveryLayout = () => {
     getOrderSocket(getToken);
     return onDeliveryBroadcast(getToken, (payload) => {
       if (activeOrderRef.current || suppressIncomingModal) return;
+      // Advance order still without a rider: show it even if it was missed before.
+      if (payload?.reoffer) shownOrderIdsRef.current.delete(payload.orderId);
       const opened = applyFromBroadcastPayload(payload);
       if (opened) return;
       fetchAvailableOrders()
@@ -541,6 +544,21 @@ const DeliveryLayout = () => {
     suppressIncomingModal,
     fetchAvailableOrders,
   ]);
+
+  // Admin assigned an order to this rider: close any request popup and open it.
+  // Not gated on isOnline, since the admin may assign a rider who is offline.
+  useEffect(() => {
+    return onDeliveryAssigned(getDeliveryToken, (payload) => {
+      const orderId = payload?.orderId;
+      if (!orderId) return;
+      markIncomingOrderHandled(orderId);
+      stopOrderRingtone();
+      activeOrderRef.current = null;
+      setActiveOrder(null);
+      toast.success("Admin assigned you a delivery.");
+      navigate(`/delivery/order-details/${orderId}`);
+    });
+  }, [navigate]);
 
   useEffect(() => {
     if (!user?.isOnline) return undefined;

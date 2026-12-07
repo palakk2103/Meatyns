@@ -229,14 +229,14 @@ export const customerApi = {
     return axiosInstance.post(`/cart/reorder/${encodeURIComponent(String(orderId))}`);
   },
 
-  // Phase 5: Subscriptions
-  getMySubscriptions: () => getWithDedupe("/subscriptions/my", {}, { ttl: 5000 }),
-  getSubscriptionById: (id) => getWithDedupe(`/subscriptions/${id}`),
-  createSubscription: (data) => axiosInstance.post("/subscriptions", data),
-  updateSubscription: (id, data) => axiosInstance.put(`/subscriptions/${id}`, data),
-  pauseSubscription: (id) => axiosInstance.put(`/subscriptions/${id}/pause`),
-  resumeSubscription: (id) => axiosInstance.put(`/subscriptions/${id}/resume`),
-  cancelSubscription: (id, data) => axiosInstance.put(`/subscriptions/${id}/cancel`, data),
+  // [DISABLED - subscriptions] Phase 5: Subscriptions (backend routes are off too)
+  // getMySubscriptions: () => getWithDedupe("/subscriptions/my", {}, { ttl: 5000 }),
+  // getSubscriptionById: (id) => getWithDedupe(`/subscriptions/${id}`),
+  // createSubscription: (data) => axiosInstance.post("/subscriptions", data),
+  // updateSubscription: (id, data) => axiosInstance.put(`/subscriptions/${id}`, data),
+  // pauseSubscription: (id) => axiosInstance.put(`/subscriptions/${id}/pause`),
+  // resumeSubscription: (id) => axiosInstance.put(`/subscriptions/${id}/resume`),
+  // cancelSubscription: (id, data) => axiosInstance.put(`/subscriptions/${id}/cancel`, data),
 
   // Phase 5: Referrals
   getMyReferrals: () => getWithDedupe("/referrals/my", {}, { ttl: 5000 }),

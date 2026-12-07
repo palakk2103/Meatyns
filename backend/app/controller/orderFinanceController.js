@@ -21,6 +21,7 @@ import { verifyClientPaymentCallback } from "../services/paymentService.js";
 import { buildCheckoutPricingSnapshot } from "../services/checkoutPricingService.js";
 import { validateBody as validateWithJoi } from "../middleware/validate.js";
 import { trackServerPurchase } from "../services/meta/metaCapiService.js";
+import { evaluateCodPolicy } from "../services/cityPaymentConfigService.js";
 
 // Surface the structured "which items are unavailable" list (CART_SELLER_MISMATCH)
 // so the client can remove just those items instead of clearing the cart.
@@ -35,7 +36,9 @@ const respondWithCheckoutError = (res, error) =>
           unavailableItems: error.unavailableItems || [],
           selectedSellerId: error.selectedSellerId || null,
         }
-      : undefined,
+      : error.codPolicy
+        ? { code: error.code, codPolicy: error.codPolicy }
+        : undefined,
   );
 
 export const previewCheckoutFinance = async (req, res) => {
@@ -75,8 +78,12 @@ export const previewCheckoutFinance = async (req, res) => {
         }))
       : undefined;
 
+    // City COD rules, so the checkout can hide COD and say why.
+    const codPolicy = await evaluateCodPolicy(pricingSnapshot.sellerBreakdownEntries);
+
     return handleResponse(res, 200, "Checkout preview generated", {
       paymentMode: payload.paymentMode,
+      codPolicy,
       breakdown: pricingSnapshot.aggregateBreakdown,
       sellerCount: pricingSnapshot.sellerCount,
       itemCount: pricingSnapshot.itemCount,

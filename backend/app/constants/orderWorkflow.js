@@ -24,6 +24,9 @@ export const DEFAULT_SELLER_TIMEOUT_MS = () =>
   parseInt(process.env.SELLER_TIMEOUT_MS || "300000", 10);
 export const DEFAULT_DELIVERY_TIMEOUT_MS = () =>
   parseInt(process.env.DELIVERY_TIMEOUT_MS || "60000", 10);
+/** An order with no rider is cancelled this long after the store accepted it. */
+export const NO_RIDER_CANCEL_MS = () =>
+  parseInt(process.env.DELIVERY_NO_RIDER_CANCEL_MINUTES || "15", 10) * 60 * 1000;
 
 /**
  * Return-pickup broadcast assignment knobs — mirror the

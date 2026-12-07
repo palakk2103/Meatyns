@@ -31,6 +31,9 @@ export async function applyDeliveredSettlement(order, orderIdString) {
       payoutBase: Math.round(settled.paymentBreakdown?.riderPayoutBase || 0),
       payoutDistance: Math.round(settled.paymentBreakdown?.riderPayoutDistance || 0),
       payoutBonus: Math.round(settled.paymentBreakdown?.riderPayoutBonus || 0),
+      // COD: the rider kept this earning out of the customer's cash, so it
+      // is shown as earned but is not withdrawable again.
+      keptFromCodCash: isCod,
     };
     await Transaction.findOneAndUpdate(
       { reference: `DEL-ERN-${orderIdString}` },

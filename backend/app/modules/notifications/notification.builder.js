@@ -193,14 +193,32 @@ function eventDefinition(eventType) {
         title: () => "Refund Completed",
         body: () => "Refund has been completed.",
       };
+    case NOTIFICATION_EVENTS.SCHEDULED_ORDER_UNCONFIRMED:
+      return {
+        role: NOTIFICATION_ROLES.ADMIN,
+        recipientIds: (payload) => normalizeIdList(payload.adminIds),
+        title: (payload) =>
+          payload.noRider
+            ? payload.instant ? "No rider for order" : "No rider for advance order"
+            : "Advance order not started",
+        body: (payload) =>
+          payload.noRider
+            ? payload.instant
+              ? `No delivery partner has accepted order #${payload.orderId}. Assign one now or it will be cancelled.`
+              : `No delivery partner has accepted advance order #${payload.orderId} (${payload.timeSlot || ""}).`
+            : `${payload.shopName || "A store"} (${payload.shopPhone || "no phone"}) has not started advance order #${payload.orderId} (${payload.timeSlot || ""}).`,
+      };
     case NOTIFICATION_EVENTS.NEW_ORDER:
       return {
         role: NOTIFICATION_ROLES.SELLER,
         recipientIds: (payload) =>
           normalizeIdList(payload.sellerId || payload.sellerIds),
-        title: () => "New Order",
+        title: (payload) =>
+          payload?.scheduledReminder ? "Advance order due soon" : "New Order",
         body: (payload) =>
-          payload.orderId
+          payload?.scheduledReminder
+            ? `Advance order #${payload.orderId} is due ${payload.scheduledDate || ""} ${payload.timeSlot || ""}. Accept now and start packing.`
+            : payload.orderId
             ? `New order #${payload.orderId} received.`
             : "You have received a new order.",
       };

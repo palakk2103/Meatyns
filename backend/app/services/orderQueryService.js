@@ -310,6 +310,8 @@ export async function fetchAvailableOrdersForDelivery({
       deliveryBoy: null,
       seller: { $in: sellerIds },
       skippedBy: { $nin: [userId] },
+      // Third-party city orders go to the partner company, never to our riders.
+      "deliveryFulfillment.mode": { $ne: "THIRD_PARTY" },
     })
       .sort({ createdAt: -1, _id: -1 })
       .limit(limit)
@@ -334,6 +336,7 @@ export async function fetchAvailableOrdersForDelivery({
       deliveryBoy: null,
       seller: { $in: sellerIds },
       skippedBy: { $nin: [userId] },
+      "deliveryFulfillment.mode": { $ne: "THIRD_PARTY" },
     })
       .sort({ createdAt: -1, _id: -1 })
       .limit(limit)
@@ -601,7 +604,8 @@ export async function getOrderWithAccess(orderId, userId, role) {
   const isBroadcastedOrder =
     role === "delivery" &&
     ((!order.deliveryBoy &&
-      order.workflowStatus === WORKFLOW_STATUS.DELIVERY_SEARCH) ||
+      order.workflowStatus === WORKFLOW_STATUS.DELIVERY_SEARCH &&
+      order.deliveryFulfillment?.mode !== "THIRD_PARTY") ||
       (!order.returnDeliveryBoy &&
         ["return_approved", "return_pickup_assigned"].includes(
           order.returnStatus,
@@ -642,6 +646,25 @@ export async function getOrderWithAccess(orderId, userId, role) {
       serverNow: new Date(win.serverNow).toISOString(),
       open: win.open,
     };
+  }
+
+  // Third-party delivery: the customer (only) gets the 4-digit code to give
+  // the partner's rider at the door.
+  if (
+    isOwnerCustomer &&
+    order.deliveryFulfillment?.mode === "THIRD_PARTY" &&
+    order.workflowStatus !== WORKFLOW_STATUS.DELIVERED &&
+    order.workflowStatus !== WORKFLOW_STATUS.CANCELLED
+  ) {
+    const withOtp = await Order.findById(order._id)
+      .select("+deliveryFulfillment.dropOtp deliveryFulfillment.providerOrderId")
+      .lean();
+    if (withOtp?.deliveryFulfillment?.providerOrderId && withOtp.deliveryFulfillment.dropOtp) {
+      order.deliveryFulfillment = {
+        ...(order.deliveryFulfillment || {}),
+        dropOtp: withOtp.deliveryFulfillment.dropOtp,
+      };
+    }
   }
 
   return {

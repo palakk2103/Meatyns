@@ -110,7 +110,7 @@ export function emitToOrder(orderId, { event, payload }) {
  * Notify only delivery partners whose live location is within the seller's
  * service radius (see Delivery model location + Seller.serviceRadius).
  */
-export async function emitDeliveryBroadcastForSeller(sellerId, payload) {
+export async function emitDeliveryBroadcastForSeller(sellerId, payload, { skipPushFor = [] } = {}) {
   const s = getIo();
   const sid = normalizeSellerId(sellerId);
   if (!sid) return;
@@ -135,11 +135,27 @@ export async function emitDeliveryBroadcastForSeller(sellerId, payload) {
     }
   }
 
-  // Trigger Push Notifications for nearby riders
-  if (ids.length > 0 && !payload.retryAttempt) {
+  // Push nearby riders on every round, so a rider with the app closed hears
+  // about it again. Riders who rejected the order are left alone.
+  const skipped = new Set(skipPushFor.map(String));
+  const pushIds = ids.filter((id) => !skipped.has(String(id)));
+  if (pushIds.length > 0) {
+    if (payload.retryAttempt) {
+      // Replace the previous round's entry instead of piling up copies.
+      try {
+        await Notification.deleteMany({
+          type: NOTIFICATION_EVENTS.NEW_DELIVERY_BROADCAST,
+          "data.orderId": payload.orderId,
+        });
+      } catch (e) {
+        console.warn("[emitDeliveryBroadcastForSeller] cleanup", e.message);
+      }
+    }
     emitNotificationEvent(NOTIFICATION_EVENTS.NEW_DELIVERY_BROADCAST, {
       orderId: payload.orderId,
-      deliveryIds: ids,
+      deliveryIds: pushIds,
+      // Own dedupe key per round, or the repeat is dropped as a duplicate.
+      messageId: `rider-offer:${payload.orderId}:${payload.retryAttempt || 1}`,
     });
   }
 

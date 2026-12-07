@@ -12,6 +12,8 @@ import { getOrCreateFinanceSettings } from "./finance/financeSettingsService.js"
 import { calculateCustomerDeliveryFee } from "./finance/pricingService.js";
 import { resolveDeliveryZoneForLocation } from "./deliveryZoneService.js";
 import logger from "./logger.js";
+import { resolveDeliveryModeForSeller } from "./thirdPartyDelivery/cityDeliveryConfigService.js";
+import { getThirdPartyDeliveryFee } from "./thirdPartyDelivery/thirdPartyQuoteService.js";
 import { getDeliveryDistanceKm } from "./mapsRouteService.js";
 
 // Cities where Express delivery is not offered at all (only Normal + Scheduled).
@@ -26,7 +28,8 @@ export function isExpressBlockedForCity(city, blockedCities = DEFAULT_EXPRESS_BL
 }
 
 /**
- * True when any of the given sellers is in a city where Express is not offered.
+ * True when any of the given sellers is in a city where Express is not offered
+ * (blocked by admin, or delivered by a third party).
  */
 export async function isExpressBlockedForSellers(sellerIds = [], session = null) {
   const ids = [...new Set(sellerIds.filter(Boolean).map(String))];
@@ -36,7 +39,9 @@ export async function isExpressBlockedForSellers(sellerIds = [], session = null)
   const sellers = await query;
   const financeSettings = await getOrCreateFinanceSettings();
   const blockedCities = financeSettings?.deliveryConfig?.express?.blockedCities;
-  return sellers.some((s) => isExpressBlockedForCity(s.city, blockedCities));
+  if (sellers.some((s) => isExpressBlockedForCity(s.city, blockedCities))) return true;
+  const modes = await Promise.all(ids.map((id) => resolveDeliveryModeForSeller(id)));
+  return modes.some((m) => m.mode === "THIRD_PARTY");
 }
 
 const DAYS_OF_WEEK = [
@@ -114,13 +119,13 @@ export function formatSlotLabel(startTime, endTime) {
  * Express ETA (prep + minutes-per-km, clamped by admin min/max) where Express
  * is offered, otherwise the Normal delivery label (e.g. Pune: "Within 1 hour").
  */
-export function estimateBrowseDeliveryEta({ distanceKm = 0, sellerCity = null, deliveryConfig = {} } = {}) {
+export function estimateBrowseDeliveryEta({ distanceKm = 0, sellerCity = null, deliveryConfig = {}, thirdParty = false } = {}) {
   const expressConfig = deliveryConfig?.express || {};
   const normalConfig = deliveryConfig?.normal || {};
   const km = Number.isFinite(Number(distanceKm)) ? Number(distanceKm) : 0;
 
   const expressOffered =
-    !isExpressBlockedForCity(sellerCity, expressConfig.blockedCities) && expressConfig.enabled !== false;
+    !thirdParty && !isExpressBlockedForCity(sellerCity, expressConfig.blockedCities) && expressConfig.enabled !== false;
 
   if (expressOffered) {
     const dynamicEtaMins = Math.round(
@@ -449,6 +454,23 @@ export async function getDeliveryOptionsAndSlots({
   const normalPricing = calculateCustomerDeliveryFee(distanceKm, financeSettings, { deliveryMethod: DELIVERY_METHODS.NORMAL, zone: matchedZone, sellerCity });
   const advancePricing = calculateCustomerDeliveryFee(distanceKm, financeSettings, { deliveryMethod: DELIVERY_METHODS.SCHEDULED, zone: matchedZone, sellerCity });
 
+  // Third-party city: the partner's quote replaces our fee, Express is not offered.
+  let thirdParty = null;
+  if (primarySeller) {
+    try {
+      thirdParty = await getThirdPartyDeliveryFee({ sellerId: primarySeller._id, location: loc, address });
+    } catch (err) {
+      if (err.code !== "LOCATION_NOT_SERVICEABLE") throw err;
+      thirdParty = { fee: null, providerFare: null };
+      isServiceable = false;
+      unserviceableReason = err.message;
+    }
+    if (thirdParty?.fee != null) {
+      normalPricing.deliveryFeeCharged = thirdParty.fee;
+      advancePricing.deliveryFeeCharged = thirdParty.fee;
+    }
+  }
+
   // 2. Express Delivery Calculation
   const isCurrentlyOpen = primarySeller
     ? getSellerCurrentOpenStatus(primarySeller, now)
@@ -463,7 +485,8 @@ export async function getDeliveryOptionsAndSlots({
   const expressEtaLabel = `${minEta}–${maxEta} mins`;
 
   // Any city listed in deliveryConfig.express.blockedCities (default: Pune) never offers Express — hide it entirely.
-  const isExpressCityBlocked = sellers.some((s) => isExpressBlockedForCity(s?.city, expressConfig.blockedCities));
+  const isExpressCityBlocked =
+    Boolean(thirdParty) || sellers.some((s) => isExpressBlockedForCity(s?.city, expressConfig.blockedCities));
   const isExpressEnabled = !isExpressCityBlocked && expressConfig.enabled !== false && (matchedZone ? matchedZone.expressAvailable !== false : true);
   const expressAvailable = isServiceable && (expressConfig.operatingHoursOnly ? isCurrentlyOpen : true) && isExpressEnabled;
 

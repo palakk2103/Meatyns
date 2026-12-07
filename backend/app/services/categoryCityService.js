@@ -190,6 +190,13 @@ export function filterCategoryList(list, hidden) {
 }
 
 /** Distinct cities of approved stores, for the admin picker. */
+/** City name for screens and messages: "surat" -> "Surat". Names that already have capitals are kept. */
+export function cityDisplayName(name) {
+  const text = String(name || "").trim();
+  if (text !== text.toLowerCase()) return text;
+  return text.replace(/(^|[\s-])([a-z])/g, (_, sep, ch) => sep + ch.toUpperCase());
+}
+
 export async function listStoreCities() {
   const sellers = await Seller.find({ applicationStatus: "approved" }).select("city").lean();
   const byKey = new Map();

@@ -67,6 +67,7 @@ const SellerTransactions = React.lazy(
   () => import("../pages/SellerTransactions"),
 );
 const CashCollection = React.lazy(() => import("../pages/CashCollection"));
+const SellerCodCash = React.lazy(() => import("../pages/SellerCodCash"));
 const CustomerManagement = React.lazy(
   () => import("../pages/CustomerManagement"),
 );
@@ -103,7 +104,8 @@ const AdminSettings = React.lazy(() => import("../pages/AdminSettings"));
 const EnvSettings = React.lazy(() => import("../pages/EnvSettings"));
 const AdminProfile = React.lazy(() => import("../pages/AdminProfile"));
 const MetaAdsManager = React.lazy(() => import("../pages/metaAds/MetaAdsManager"));
-const SubscriptionsManagement = React.lazy(() => import("../pages/SubscriptionsManagement"));
+// [DISABLED - subscriptions] To restore: uncomment this and the /subscriptions route below.
+// const SubscriptionsManagement = React.lazy(() => import("../pages/SubscriptionsManagement"));
 const ReferralsManagement = React.lazy(() => import("../pages/ReferralsManagement"));
 const RecipesManagement = React.lazy(() => import("../pages/RecipesManagement"));
 const CombosManagement = React.lazy(() => import("../pages/CombosManagement"));
@@ -112,6 +114,8 @@ const GalleryManagement = React.lazy(() => import("../pages/GalleryManagement"))
 const DailyCarcassReport = React.lazy(() => import("../pages/DailyCarcassReport"));
 const StoreProducts = React.lazy(() => import("../pages/StoreProducts"));
 const CityPricing = React.lazy(() => import("../pages/CityPricing"));
+const CityDeliveryMethod = React.lazy(() => import("../pages/CityDeliveryMethod"));
+const CityCodRules = React.lazy(() => import("../pages/CityCodRules"));
 const StoreStatus = React.lazy(() => import("../pages/StoreStatus"));
 const SalesReport = React.lazy(() => import("../pages/SalesReport"));
 
@@ -225,6 +229,8 @@ const navItems = [
     roles: ["super_admin", "admin", "delivery_manager"],
     children: [
       { label: "Delivery Slots & Charges", path: "/admin/delivery-management" },
+      { label: "City Delivery Method", path: "/admin/delivery-method" },
+      { label: "City COD Rules", path: "/admin/cod-rules" },
       { label: "Active Drivers", path: "/admin/delivery-boys/active" },
       { label: "Waiting for Review", path: "/admin/delivery-boys/pending" },
       { label: "Track Drivers", path: "/admin/tracking" },
@@ -243,6 +249,13 @@ const navItems = [
     label: "Seller Payments",
     path: "/admin/seller-transactions",
     icon: Receipt,
+    color: "orange",
+    roles: ["super_admin", "admin"],
+  },
+  {
+    label: "Outlet COD Cash",
+    path: "/admin/outlet-cod-cash",
+    icon: CircleDollarSign,
     color: "orange",
     roles: ["super_admin", "admin"],
   },
@@ -344,6 +357,8 @@ const AdminRoutes = () => {
         <Route path="/daily-carcass" element={<DailyCarcassReport />} />
         <Route path="/store-products" element={<StoreProducts />} />
         <Route path="/city-pricing" element={<CityPricing />} />
+        <Route path="/delivery-method" element={<CityDeliveryMethod />} />
+        <Route path="/cod-rules" element={<CityCodRules />} />
         <Route path="/store-status" element={<StoreStatus />} />
         <Route path="/sales-report" element={<SalesReport />} />
         <Route path="/sellers/active" element={<ActiveSellers />} />
@@ -371,6 +386,7 @@ const AdminRoutes = () => {
         <Route path="/withdrawals" element={<WithdrawalRequests />} />
         <Route path="/seller-transactions" element={<SellerTransactions />} />
         <Route path="/cash-collection" element={<CashCollection />} />
+        <Route path="/outlet-cod-cash" element={<SellerCodCash />} />
         <Route path="/customers" element={<CustomerManagement />} />
         <Route path="/customers/:id" element={<CustomerDetail />} />
         <Route path="/faqs" element={<FAQManagement />} />
@@ -384,7 +400,8 @@ const AdminRoutes = () => {
         <Route path="/meta-ads" element={<MetaAdsManager />} />
         <Route path="/meta-ads/:tab" element={<MetaAdsManager />} />
         {/* Phase 5 Retention & Growth Routes */}
-        <Route path="/subscriptions" element={<SubscriptionsManagement />} />
+        {/* [DISABLED - subscriptions] */}
+        {/* <Route path="/subscriptions" element={<SubscriptionsManagement />} /> */}
         <Route path="/referrals" element={<ReferralsManagement />} />
         <Route path="/recipes" element={<RecipesManagement />} />
         <Route path="/combos" element={<CombosManagement />} />

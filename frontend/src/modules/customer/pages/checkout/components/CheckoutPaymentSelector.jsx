@@ -13,6 +13,7 @@ import { motion } from "framer-motion";
  *   onToggleWallet  – () => void
  *   walletBalance   – number (0 means wallet section is hidden)
  *   walletAmountToUse – number
+ *   codNotice       – why Cash on Delivery is hidden (city COD rules), or null
  */
 const CheckoutPaymentSelector = React.memo(function CheckoutPaymentSelector({
   paymentMethods,
@@ -22,6 +23,7 @@ const CheckoutPaymentSelector = React.memo(function CheckoutPaymentSelector({
   onToggleWallet,
   walletBalance,
   walletAmountToUse,
+  codNotice = null,
 }) {
   return (
     <>
@@ -123,6 +125,11 @@ const CheckoutPaymentSelector = React.memo(function CheckoutPaymentSelector({
             );
           })}
         </div>
+        {codNotice && (
+          <p className="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-800">
+            {codNotice}
+          </p>
+        )}
       </motion.div>
     </>
   );

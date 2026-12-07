@@ -808,6 +808,34 @@ async function applyWebhookEvent({ provider, decoded, eventId, correlationId }) 
     payment = await Payment.findOne({ gatewayPaymentId: decoded.transactionId });
   }
 
+  if (!payment && merchantOrderId) {
+    // Not a customer payment: maybe a delivery partner paying COD cash
+    // online. Settle it here too in case the rider app closed before verify.
+    const { default: CodRemittance } = await import("../models/codRemittance.js");
+    const remittance = await CodRemittance.findOne({ gatewayOrderId: merchantOrderId }).lean();
+    if (remittance) {
+      if (provider.mapStatusToInternal(decoded.state) === PAYMENT_STATUS.CAPTURED) {
+        const { settleConfirmedCodRemittance } = await import("./finance/codRemittanceService.js");
+        await settleConfirmedCodRemittance({
+          gatewayOrderId: merchantOrderId,
+          gatewayPaymentId: decoded.transactionId,
+          confirmedBy: "webhook",
+        });
+        return { accepted: true, codRemittance: true };
+      }
+      return { accepted: true, ignored: true, reason: "COD remittance not captured" };
+    }
+
+    // Or an outlet paying the admin's share of the COD cash it holds.
+    const { handleSellerCodWebhook } = await import("./finance/sellerCodService.js");
+    const isSellerCod = await handleSellerCodWebhook({
+      gatewayOrderId: merchantOrderId,
+      gatewayPaymentId: decoded.transactionId,
+      captured: provider.mapStatusToInternal(decoded.state) === PAYMENT_STATUS.CAPTURED,
+    });
+    if (isSellerCod) return { accepted: true, sellerCod: true };
+  }
+
   if (!payment) {
     logger.warn("Webhook payment attempt not found", { merchantOrderId, transactionId: decoded.transactionId });
     return { accepted: true, ignored: true, reason: "Payment attempt not found" };

@@ -37,6 +37,8 @@ const Dashboard = React.lazy(() => import("../pages/Dashboard"));
 // );
 const ProductAvailability = React.lazy(() => import("../pages/ProductAvailability"));
 const StoreTiming = React.lazy(() => import("../pages/StoreTiming"));
+const DeliveryMethod = React.lazy(() => import("../pages/DeliveryMethod"));
+const CodRules = React.lazy(() => import("../pages/CodRules"));
 const SalesReport = React.lazy(() => import("../pages/SalesReport"));
 const DailyStock = React.lazy(() => import("../pages/DailyStock"));
 // Note: Orders is imported eagerly above to avoid dynamic import issues
@@ -47,6 +49,7 @@ const Transactions = React.lazy(() => import("../pages/Transactions"));
 const DeliveryTracking = React.lazy(() => import("../pages/DeliveryTracking"));
 const Profile = React.lazy(() => import("../pages/Profile"));
 const Withdrawals = React.lazy(() => import("../pages/Withdrawals"));
+const CodCash = React.lazy(() => import("../pages/CodCash"));
 
 const navItems = [
   { label: "Dashboard", path: "/seller", icon: HiOutlineSquares2X2, end: true },
@@ -60,11 +63,14 @@ const navItems = [
   { label: "Orders", path: "/seller/orders", icon: HiOutlineTruck },
   { label: "Returns", path: "/seller/returns", icon: HiOutlineArchiveBox },
   { label: "Track Orders", path: "/seller/tracking", icon: HiOutlineMapPin },
+  { label: "Delivery Method", path: "/seller/delivery-method", icon: HiOutlineTruck },
+  { label: "COD Rules", path: "/seller/cod-rules", icon: HiOutlineCurrencyDollar },
   {
     label: "Sales Reports",
     path: "/seller/analytics",
     icon: HiOutlineChartBarSquare,
   },
+  { label: "COD Cash", path: "/seller/cod-cash", icon: HiOutlineCurrencyDollar },
   {
     label: "Money Request",
     path: "/seller/withdrawals",
@@ -110,10 +116,13 @@ const SellerRoutes = () => {
         <Route path="/orders" element={<Orders />} />
         <Route path="/returns" element={<Returns />} />
         <Route path="/tracking" element={<DeliveryTracking />} />
+        <Route path="/delivery-method" element={<DeliveryMethod />} />
+        <Route path="/cod-rules" element={<CodRules />} />
         <Route path="/analytics" element={<Analytics />} />
         <Route path="/transactions" element={<Transactions />} />
         <Route path="/earnings" element={<Earnings />} />
         <Route path="/withdrawals" element={<Withdrawals />} />
+        <Route path="/cod-cash" element={<CodCash />} />
         <Route path="/profile" element={<Profile />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

@@ -36,6 +36,9 @@ import { getOrderBill, getOrderBillExtraRows } from '@/shared/utils/orderBill';
 import { useToast } from '@shared/components/ui/Toast';
 import { adminFinanceApi } from '../services/api/financeApi';
 import { adminOrdersApi } from '../services/api/ordersApi';
+import { adminDeliveryConfigApi } from '../services/api/deliveryConfigApi';
+import ThirdPartyDeliveryPanel, { isThirdPartyOrder } from '@shared/components/ThirdPartyDeliveryPanel';
+import AssignRider from '../components/AssignRider';
 
 const OrderDetail = () => {
     const { orderId } = useParams();
@@ -182,6 +185,19 @@ const OrderDetail = () => {
             showToast("Failed to load order details", "error");
         } finally {
             setIsLoading(false);
+        }
+    };
+
+    const handleThirdPartyAction = async (action) => {
+        try {
+            const res = action === 'retry'
+                ? await adminDeliveryConfigApi.retryOrder(order.orderId)
+                : await adminDeliveryConfigApi.refreshOrder(order.orderId);
+            showToast(res.data?.message || 'Done', 'success');
+        } catch (error) {
+            showToast(error.response?.data?.message || 'Delivery partner request failed', 'error');
+        } finally {
+            fetchDetail();
         }
     };
 
@@ -629,7 +645,18 @@ const OrderDetail = () => {
                         </div>
                     </Card>
 
+                    {/* Third-party delivery (city set to a partner company) */}
+                    {isThirdPartyOrder(order) && (
+                        <ThirdPartyDeliveryPanel
+                            order={order}
+                            isAdmin
+                            onRetry={() => handleThirdPartyAction('retry')}
+                            onRefresh={() => handleThirdPartyAction('refresh')}
+                        />
+                    )}
+
                     {/* Rider Section */}
+                    {!isThirdPartyOrder(order) && (
                     <Card className="border-none shadow-xl ring-1 ring-slate-100 bg-white rounded-xl p-6 text-left">
                         <div className="flex flex-col gap-4">
                             <div className="flex items-center justify-between">
@@ -653,8 +680,12 @@ const OrderDetail = () => {
                                     <p className="text-[9px] font-bold text-slate-400 uppercase tracking-widest">CONTACT: {order.deliveryBoy?.phone || "N/A"}</p>
                                 </div>
                             </div>
+                            {!order.deliveryBoy && order.workflowStatus === 'DELIVERY_SEARCH' && order.status !== 'cancelled' && (
+                                <AssignRider orderId={order.orderId} onAssigned={fetchDetail} />
+                            )}
                         </div>
                     </Card>
+                    )}
 
                     {/* Payment Vector */}
                     <Card className="border-none shadow-xl ring-1 ring-slate-100 bg-white rounded-2xl overflow-hidden text-left">

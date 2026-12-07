@@ -34,7 +34,10 @@ const Withdrawals = () => {
             const res = await deliveryApi.getEarnings();
             if (res.data.success) {
                 setStats({
-                    availableBalance: res.data.result.totalEarnings || 0,
+                    // [DISABLED - rider double pay] showed lifetime earnings (incl. COD
+                    // earnings already kept from cash) as withdrawable:
+                    // availableBalance: res.data.result.totalEarnings || 0,
+                    availableBalance: res.data.result.withdrawableBalance ?? 0,
                     pendingWithdrawals: (res.data.result.recentTransactions || [])
                         .filter(t => t.type.includes('Withdrawal') && (t.status === 'Pending' || t.status === 'Processing'))
                         .reduce((acc, t) => acc + Math.abs(t.amount), 0),

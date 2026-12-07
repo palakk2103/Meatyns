@@ -98,6 +98,8 @@ export async function sendFCM(tokens = [], payload = {}) {
           body,
           tag,
           requireInteraction: true,
+          // Same tag replaces silently unless renotify: ring again for riders.
+          ...(data.eventType === "NEW_DELIVERY_BROADCAST" ? { renotify: true } : {}),
           ...(image ? { image } : {}),
           data: { link: resolvedLink || link },
         },

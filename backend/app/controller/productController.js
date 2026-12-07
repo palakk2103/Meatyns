@@ -10,6 +10,7 @@ import {
 } from "../services/storeStatusService.js";
 import { handleResponse } from "../utils/helper.js";
 import { estimateBrowseDeliveryEta } from "../services/deliverySlotService.js";
+import { resolveDeliveryModeForSeller } from "../services/thirdPartyDelivery/cityDeliveryConfigService.js";
 import { getOrCreateFinanceSettings } from "../services/finance/financeSettingsService.js";
 import { slugify } from "../utils/slugify.js";
 import getPagination from "../utils/pagination.js";
@@ -43,7 +44,9 @@ export const getLocationServiceability = async (req, res) => {
           Seller.findById(selected.sellerId).select(`_id shopName locality city ${STORE_STATUS_FIELDS}`).lean(),
           getOrCreateFinanceSettings().catch(() => null),
         ]);
+        const deliveryMode = await resolveDeliveryModeForSeller(selected.sellerId).catch(() => null);
         const eta = estimateBrowseDeliveryEta({
+          thirdParty: deliveryMode?.mode === "THIRD_PARTY",
           distanceKm: selected.distanceKm,
           sellerCity: sellerDoc?.city || null,
           deliveryConfig: financeSettings?.deliveryConfig || {},

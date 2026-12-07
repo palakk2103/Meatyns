@@ -21,8 +21,14 @@ import {
   getDeliveryStats as getDeliveryStatsFromService,
   getDeliveryEarnings as getDeliveryEarningsFromService,
   getDeliveryCodCashSummary as getDeliveryCodCashSummaryFromService,
+  getRiderWithdrawableBalance,
 } from "../services/delivery/deliveryEarningsService.js";
-import { reconcileCodCash } from "../services/finance/orderFinanceService.js";
+// [DISABLED - COD pay without payment] only the old submit handler used this.
+// import { reconcileCodCash } from "../services/finance/orderFinanceService.js";
+import {
+  createCodRemittanceOrder,
+  verifyCodRemittance,
+} from "../services/finance/codRemittanceService.js";
 
 /* ===============================
    GET DELIVERY DASHBOARD STATS
@@ -62,139 +68,187 @@ export const getDeliveryCodCashSummary = async (req, res) => {
 };
 
 /* ===============================
-   SUBMIT DELIVERY COD CASH
+   PAY COD CASH ONLINE (Razorpay)
+   Step 1: create a Razorpay order for the amount.
+   Step 2: after checkout, verify; orders are reconciled only once Razorpay
+   confirms the payment (the webhook does the same if the app closes).
 ================================ */
-export const submitDeliveryCodCashToAdmin = async (req, res) => {
+export const createDeliveryCodRemittance = async (req, res) => {
     try {
-        const rawId = req.user?.id ?? req.user?._id;
-        if (!rawId) {
-            return handleResponse(res, 401, "Unauthorized");
-        }
-        if (!mongoose.Types.ObjectId.isValid(String(rawId))) {
-            return handleResponse(res, 401, "Invalid user id");
-        }
-
-        const deliveryBoyId = new mongoose.Types.ObjectId(String(rawId));
-        const orders = await Order.find({
-            deliveryBoy: deliveryBoyId,
-            paymentMode: "COD",
-            status: { $ne: "cancelled" },
-            orderStatus: { $ne: "cancelled" },
-            "financeFlags.codMarkedCollected": true,
-            "paymentBreakdown.codPendingAmount": { $gt: 0 },
-        })
-            .select("orderId paymentBreakdown.codPendingAmount")
-            .sort({ createdAt: 1 })
-            .lean();
-
-        if (!orders.length) {
-            return handleResponse(
-                res,
-                400,
-                "No collected COD cash is ready to submit yet. Mark customer cash as collected first.",
-            );
-        }
-
-        const totalAvailable = roundCurrency(
-            orders.reduce(
-                (sum, order) => sum + Number(order?.paymentBreakdown?.codPendingAmount || 0),
-                0,
-            ),
-        );
-        const requestedRaw = req.body?.amount;
-        const requestedAmount =
-            requestedRaw == null || requestedRaw === ""
-                ? null
-                : roundCurrency(requestedRaw);
-
-        if (requestedAmount != null && (!Number.isFinite(Number(requestedRaw)) || requestedAmount <= 0)) {
-            return handleResponse(res, 400, "Enter a valid amount to submit");
-        }
-
-        const amountToSubmit = requestedAmount == null ? totalAvailable : requestedAmount;
-        if (amountToSubmit <= 0) {
-            return handleResponse(
-                res,
-                400,
-                "No collected COD cash is ready to submit yet. Mark customer cash as collected first.",
-            );
-        }
-        if (amountToSubmit > totalAvailable) {
-            return handleResponse(
-                res,
-                400,
-                `You can submit up to ${String.fromCharCode(8377)}${totalAvailable.toLocaleString()}`,
-            );
-        }
-
-        const settledOrders = [];
-        let totalSubmitted = 0;
-        let remaining = amountToSubmit;
-
-        for (const order of orders) {
-            const amount = roundCurrency(order?.paymentBreakdown?.codPendingAmount || 0);
-            if (amount <= 0 || remaining <= 0) continue;
-            const settleAmount = roundCurrency(Math.min(amount, remaining));
-
-            await reconcileCodCash(
-                order._id,
-                settleAmount,
-                deliveryBoyId,
-                {
-                    actorId: req.user?.id || null,
-                    metadata: {
-                        source: "delivery_cod_cash_page",
-                        initiatedBy: "delivery_partner",
-                    },
-                },
-            );
-
-            totalSubmitted = roundCurrency(totalSubmitted + settleAmount);
-            remaining = roundCurrency(remaining - settleAmount);
-            settledOrders.push({
-                orderId: order.orderId,
-                amount: settleAmount,
-            });
-        }
-
-        if (totalSubmitted <= 0) {
-            return handleResponse(
-                res,
-                400,
-                "No collected COD cash is ready to submit yet. Mark customer cash as collected first.",
-            );
-        }
-
-        await Transaction.create({
-            user: deliveryBoyId,
-            userModel: "Delivery",
-            type: "Cash Settlement",
-            amount: -Math.abs(totalSubmitted),
-            status: "Settled",
-            reference: `CSH-SET-${deliveryBoyId}-${Date.now()}`,
-            meta: {
-                source: "delivery_cod_cash_page",
-                orders: settledOrders.map((item) => item.orderId),
-            },
+        const result = await createCodRemittanceOrder({
+            deliveryBoyId: req.user?.id ?? req.user?._id,
+            amount: req.body?.amount,
+            sellerId: req.body?.sellerId || null,
         });
-
-        const wallet = await Wallet.findOne({
-            ownerType: "DELIVERY_PARTNER",
-            ownerId: deliveryBoyId,
-        })
-            .select("cashInHand")
-            .lean();
-
-        return handleResponse(res, 200, "COD cash submitted to admin successfully", {
-            totalSubmitted,
-            orderCount: settledOrders.length,
-            orders: settledOrders,
-            cashInHand: roundCurrency(wallet?.cashInHand || 0),
-        });
+        return handleResponse(res, 201, "COD payment initiated", result);
     } catch (error) {
+        if (error?.error && !(error instanceof Error)) {
+            // Razorpay SDK error (e.g. its 429): a gateway problem, not the rider's.
+            return handleResponse(res, 502, "Payment gateway is busy. Please try again in a minute.");
+        }
         return handleResponse(res, error.statusCode || 500, error.message);
     }
 };
+
+export const verifyDeliveryCodRemittance = async (req, res) => {
+    try {
+        const remittance = await verifyCodRemittance({
+            deliveryBoyId: req.user?.id ?? req.user?._id,
+            ...req.body,
+        });
+        return handleResponse(res, 200, "COD cash paid to admin", {
+            status: remittance?.status,
+            totalSubmitted: remittance?.settledAmount || 0,
+            unsettledAmount: remittance?.unsettledAmount || 0,
+            orders: remittance?.settledOrders || [],
+        });
+    } catch (error) {
+        if (error?.error && !(error instanceof Error)) {
+            // Razorpay SDK error (e.g. its 429): a gateway problem, not the rider's.
+            return handleResponse(res, 502, "Payment gateway is busy. Please try again in a minute.");
+        }
+        return handleResponse(res, error.statusCode || 500, error.message);
+    }
+};
+
+// [DISABLED - COD pay without payment] The old "Pay Admin" handler below
+// marked COD cash as handed over on a button press, with no money moving.
+// Replaced by createDeliveryCodRemittance / verifyDeliveryCodRemittance above.
+// To restore: uncomment this block and the /cod/pay route in routes/deliveryAuth.js.
+// /* ===============================
+//    SUBMIT DELIVERY COD CASH
+// ================================ */
+// export const submitDeliveryCodCashToAdmin = async (req, res) => {
+//     try {
+//         const rawId = req.user?.id ?? req.user?._id;
+//         if (!rawId) {
+//             return handleResponse(res, 401, "Unauthorized");
+//         }
+//         if (!mongoose.Types.ObjectId.isValid(String(rawId))) {
+//             return handleResponse(res, 401, "Invalid user id");
+//         }
+// 
+//         const deliveryBoyId = new mongoose.Types.ObjectId(String(rawId));
+//         const orders = await Order.find({
+//             deliveryBoy: deliveryBoyId,
+//             paymentMode: "COD",
+//             status: { $ne: "cancelled" },
+//             orderStatus: { $ne: "cancelled" },
+//             "financeFlags.codMarkedCollected": true,
+//             "paymentBreakdown.codPendingAmount": { $gt: 0 },
+//         })
+//             .select("orderId paymentBreakdown.codPendingAmount")
+//             .sort({ createdAt: 1 })
+//             .lean();
+// 
+//         if (!orders.length) {
+//             return handleResponse(
+//                 res,
+//                 400,
+//                 "No collected COD cash is ready to submit yet. Mark customer cash as collected first.",
+//             );
+//         }
+// 
+//         const totalAvailable = roundCurrency(
+//             orders.reduce(
+//                 (sum, order) => sum + Number(order?.paymentBreakdown?.codPendingAmount || 0),
+//                 0,
+//             ),
+//         );
+//         const requestedRaw = req.body?.amount;
+//         const requestedAmount =
+//             requestedRaw == null || requestedRaw === ""
+//                 ? null
+//                 : roundCurrency(requestedRaw);
+// 
+//         if (requestedAmount != null && (!Number.isFinite(Number(requestedRaw)) || requestedAmount <= 0)) {
+//             return handleResponse(res, 400, "Enter a valid amount to submit");
+//         }
+// 
+//         const amountToSubmit = requestedAmount == null ? totalAvailable : requestedAmount;
+//         if (amountToSubmit <= 0) {
+//             return handleResponse(
+//                 res,
+//                 400,
+//                 "No collected COD cash is ready to submit yet. Mark customer cash as collected first.",
+//             );
+//         }
+//         if (amountToSubmit > totalAvailable) {
+//             return handleResponse(
+//                 res,
+//                 400,
+//                 `You can submit up to ${String.fromCharCode(8377)}${totalAvailable.toLocaleString()}`,
+//             );
+//         }
+// 
+//         const settledOrders = [];
+//         let totalSubmitted = 0;
+//         let remaining = amountToSubmit;
+// 
+//         for (const order of orders) {
+//             const amount = roundCurrency(order?.paymentBreakdown?.codPendingAmount || 0);
+//             if (amount <= 0 || remaining <= 0) continue;
+//             const settleAmount = roundCurrency(Math.min(amount, remaining));
+// 
+//             await reconcileCodCash(
+//                 order._id,
+//                 settleAmount,
+//                 deliveryBoyId,
+//                 {
+//                     actorId: req.user?.id || null,
+//                     metadata: {
+//                         source: "delivery_cod_cash_page",
+//                         initiatedBy: "delivery_partner",
+//                     },
+//                 },
+//             );
+// 
+//             totalSubmitted = roundCurrency(totalSubmitted + settleAmount);
+//             remaining = roundCurrency(remaining - settleAmount);
+//             settledOrders.push({
+//                 orderId: order.orderId,
+//                 amount: settleAmount,
+//             });
+//         }
+// 
+//         if (totalSubmitted <= 0) {
+//             return handleResponse(
+//                 res,
+//                 400,
+//                 "No collected COD cash is ready to submit yet. Mark customer cash as collected first.",
+//             );
+//         }
+// 
+//         await Transaction.create({
+//             user: deliveryBoyId,
+//             userModel: "Delivery",
+//             type: "Cash Settlement",
+//             amount: -Math.abs(totalSubmitted),
+//             status: "Settled",
+//             reference: `CSH-SET-${deliveryBoyId}-${Date.now()}`,
+//             meta: {
+//                 source: "delivery_cod_cash_page",
+//                 orders: settledOrders.map((item) => item.orderId),
+//             },
+//         });
+// 
+//         const wallet = await Wallet.findOne({
+//             ownerType: "DELIVERY_PARTNER",
+//             ownerId: deliveryBoyId,
+//         })
+//             .select("cashInHand")
+//             .lean();
+// 
+//         return handleResponse(res, 200, "COD cash submitted to admin successfully", {
+//             totalSubmitted,
+//             orderCount: settledOrders.length,
+//             orders: settledOrders,
+//             cashInHand: roundCurrency(wallet?.cashInHand || 0),
+//         });
+//     } catch (error) {
+//         return handleResponse(res, error.statusCode || 500, error.message);
+//     }
+// };
 
 /* ===============================
    GET DELIVERY ORDER HISTORY
@@ -298,18 +352,19 @@ export const requestWithdrawal = async (req, res) => {
             return handleResponse(res, 400, "Please enter a valid amount");
         }
 
-        // 1. Calculate current available balance
-        const transactions = await Transaction.find({ user: deliveryBoyId, userModel: 'Delivery' });
-
-        const settledBalance = transactions
-            .filter(t => t.status === 'Settled')
-            .reduce((acc, t) => acc + t.amount, 0);
-
-        const pendingPayouts = transactions
-            .filter(t => (t.status === 'Pending' || t.status === 'Processing') && t.type === 'Withdrawal')
-            .reduce((acc, t) => acc + Math.abs(t.amount), 0);
-
-        const availableBalance = settledBalance - pendingPayouts;
+        // 1. Calculate current available balance.
+        // [DISABLED - rider double pay] The old sum counted COD cash in hand
+        // ("Cash Collection") and COD-order earnings the rider already kept from
+        // the cash as withdrawable. Old calculation, to restore:
+        // const transactions = await Transaction.find({ user: deliveryBoyId, userModel: 'Delivery' });
+        // const settledBalance = transactions
+        //     .filter(t => t.status === 'Settled')
+        //     .reduce((acc, t) => acc + t.amount, 0);
+        // const pendingPayouts = transactions
+        //     .filter(t => (t.status === 'Pending' || t.status === 'Processing') && t.type === 'Withdrawal')
+        //     .reduce((acc, t) => acc + Math.abs(t.amount), 0);
+        // const availableBalance = settledBalance - pendingPayouts;
+        const { withdrawableBalance: availableBalance } = await getRiderWithdrawableBalance(deliveryBoyId);
 
         if (amount > availableBalance) {
             return handleResponse(res, 400, `Insufficient balance. Available: ₹${availableBalance}`);

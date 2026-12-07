@@ -61,7 +61,8 @@ const PaymentStatusPage = lazy(() => import('../../modules/customer/pages/Paymen
 const SearchPage = lazy(() => import('../../modules/customer/pages/SearchPage'));
 const WalletPage = lazy(() => import('../../modules/customer/pages/WalletPage'));
 const CartPage = lazy(() => import('../../modules/customer/pages/CartPage'));
-const SubscriptionsPage = lazy(() => import('../../modules/customer/pages/SubscriptionsPage'));
+// [DISABLED - subscriptions] /subscriptions redirects home; to restore, uncomment and point the route back at this page.
+// const SubscriptionsPage = lazy(() => import('../../modules/customer/pages/SubscriptionsPage'));
 const ReferralsPage = lazy(() => import('../../modules/customer/pages/ReferralsPage'));
 const RecipesPage = lazy(() => import('../../modules/customer/pages/RecipesPage'));
 const RecipeDetailPage = lazy(() => import('../../modules/customer/pages/RecipeDetailPage'));

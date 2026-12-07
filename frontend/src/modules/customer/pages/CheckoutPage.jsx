@@ -173,6 +173,8 @@ const CheckoutPage = () => {
   const [showSuccess, setShowSuccess] = useState(false);
   const [orderId, setOrderId] = useState(null);
   const [pricingPreview, setPricingPreview] = useState(null);
+  // City COD rules from the checkout preview: { available, message, maxKg, cartKg }.
+  const [codPolicy, setCodPolicy] = useState(null);
   const outlets = (pricingPreview?.sellers || []).filter((s) => s?.shopName);
   const outletNames = outlets.map((s) => s.shopName);
   const outletLocations = [...new Set(outlets.map((s) => s.shopLocation).filter(Boolean))];
@@ -246,6 +248,11 @@ const CheckoutPage = () => {
     ? Number(pricingPreview.deliveryFeeCharged)
     : currentSelectedDeliveryFee;
 
+  // Third-party delivery takes no tip: drop one chosen for an earlier address.
+  useEffect(() => {
+    if (pricingPreview?.thirdPartyDelivery && selectedTip) setSelectedTip(0);
+  }, [pricingPreview?.thirdPartyDelivery, selectedTip]);
+
   const finalAmountToPay = pricingPreview?.grandTotal != null
     ? Math.max(0, Number(pricingPreview.grandTotal) - walletAmountToUse)
     : Math.max(
@@ -272,6 +279,12 @@ const CheckoutPage = () => {
     }
   }, [cart.length, finalAmountToPay]);
 
+  // COD shows only when it is on globally AND the city's COD rules allow this
+  // cart (city may be online-only, or cap COD orders by weight).
+  const codBlockedByCity = codPolicy?.available === false;
+  const codAllowed = settings?.codEnabled !== false && !codBlockedByCity;
+  const codNotice = settings?.codEnabled !== false && codBlockedByCity ? codPolicy?.message || "Cash on Delivery is not available for this order. Please pay online." : null;
+
   const paymentMethods = [
     ...(settings?.onlineEnabled === false
       ? []
@@ -283,7 +296,7 @@ const CheckoutPage = () => {
             sublabel: "Cards, UPI, NetBanking",
           },
         ]),
-    ...(settings?.codEnabled === false
+    ...(!codAllowed
       ? []
       : [
           {
@@ -965,6 +978,7 @@ const CheckoutPage = () => {
         if (seq !== previewSeqRef.current) return;
         if (res.data?.success) {
           setPricingPreview(res.data.result?.breakdown ?? null);
+          setCodPolicy(res.data.result?.codPolicy ?? null);
           setUnavailableItems([]);
         }
       } catch (error) {
@@ -1281,6 +1295,10 @@ const CheckoutPage = () => {
         setUnavailableItems(Array.isArray(mismatch.unavailableItems) ? mismatch.unavailableItems : []);
         setPricingPreview(null);
       }
+      // City COD rules changed since the preview: hide COD now (online gets selected).
+      if (mismatch?.codPolicy) {
+        setCodPolicy(mismatch.codPolicy);
+      }
 
       showToast(
         error.response?.data?.message ||
@@ -1589,6 +1607,7 @@ const CheckoutPage = () => {
                 onToggleWallet={() => setUseWallet((v) => !v)}
                 walletBalance={user?.walletBalance || 0}
                 walletAmountToUse={walletAmountToUse}
+                codNotice={codNotice}
               />
             ) : (
               <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
@@ -1763,7 +1782,12 @@ const CheckoutPage = () => {
                   )}
 
                   {/* Option 2: Cash on Delivery */}
-                  {settings?.codEnabled !== false && (
+                  {codNotice && (
+                    <p className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-800">
+                      {codNotice}
+                    </p>
+                  )}
+                  {codAllowed && (
                     <label
                       onClick={() => setSelectedPayment("cash")}
                       className={`flex items-center justify-between p-3.5 rounded-xl border cursor-pointer transition-colors ${

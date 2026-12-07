@@ -27,32 +27,66 @@ export async function getDeliveryCashBalancesData({ page, limit, skip }) {
         avatar: 1,
         limit: { $ifNull: ["$limit", 5000] },
         documents: 1,
+        // Net COD cash the rider still has to hand over, from the orders
+        // themselves: the same number the rider app shows and that settling
+        // (online or cash) reduces.
         currentCash: {
-          $reduce: {
-            input: {
-              $filter: {
-                input: "$allTransactions",
-                as: "transaction",
-                cond: {
-                  $in: [
-                    "$$transaction.type",
-                    ["Cash Collection", "Cash Settlement"],
-                  ],
+          $round: [
+            {
+              $sum: {
+                $map: {
+                  input: {
+                    $filter: {
+                      input: "$allOrders",
+                      as: "order",
+                      cond: {
+                        $and: [
+                          { $eq: ["$$order.paymentMode", "COD"] },
+                          { $ne: ["$$order.status", "cancelled"] },
+                          { $eq: ["$$order.financeFlags.codMarkedCollected", true] },
+                          // Being handed to / held by the outlet: not the rider's to settle.
+                          { $not: ["$$order.codSellerSettlement.status"] },
+                        ],
+                      },
+                    },
+                  },
+                  as: "order",
+                  in: { $ifNull: ["$$order.paymentBreakdown.codPendingAmount", 0] },
                 },
               },
             },
-            initialValue: 0,
-            in: {
-              $cond: [
-                { $eq: ["$$this.type", "Cash Collection"] },
-                { $add: ["$$value", "$$this.amount"] },
-                {
-                  $subtract: ["$$value", { $abs: "$$this.amount" }],
-                },
-              ],
-            },
-          },
+            2,
+          ],
         },
+        // [DISABLED - admin cash from legacy transactions] old currentCash summed
+        // "Cash Collection" (gross) minus "Cash Settlement" Transactions, which
+        // never matched the rider's wallet. To restore, swap it back in:
+        // currentCash: {
+        //   $reduce: {
+        //     input: {
+        //       $filter: {
+        //         input: "$allTransactions",
+        //         as: "transaction",
+        //         cond: {
+        //           $in: [
+        //             "$$transaction.type",
+        //             ["Cash Collection", "Cash Settlement"],
+        //           ],
+        //         },
+        //       },
+        //     },
+        //     initialValue: 0,
+        //     in: {
+        //       $cond: [
+        //         { $eq: ["$$this.type", "Cash Collection"] },
+        //         { $add: ["$$value", "$$this.amount"] },
+        //         {
+        //           $subtract: ["$$value", { $abs: "$$this.amount" }],
+        //         },
+        //       ],
+        //     },
+        //   },
+        // },
         pendingOrders: {
           $size: {
             $filter: {

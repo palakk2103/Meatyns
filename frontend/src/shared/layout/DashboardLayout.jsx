@@ -16,6 +16,8 @@ import { getOrderSocket, onSellerOrderNew, onReturnDropOtp } from '@/core/servic
 import { createSocketTokenReader } from '@core/utils/authStorage';
 import { STORAGE_KEYS } from '@core/utils/storage';
 import orderAlertSound from '@/assets/sounds/order_alert.mp3';
+import UnconfirmedScheduledAlert from '@/modules/admin/components/UnconfirmedScheduledAlert';
+import ScheduledOrderReminder from '@/modules/seller/components/ScheduledOrderReminder';
 
 const POLL_INTERVAL_MS = 15000;
 
@@ -433,6 +435,9 @@ const DashboardLayout = ({ children, navItems, title }) => {
                 </main>
             </div>
 
+            {role === 'seller' && !newOrderAlert && <ScheduledOrderReminder />}
+            {role === 'admin' && <UnconfirmedScheduledAlert />}
+
             {/* Global Order Alert Modal */}
             <AnimatePresence>
                 {newOrderAlert && (
@@ -452,6 +457,12 @@ const DashboardLayout = ({ children, navItems, title }) => {
                                 <p className="text-slate-600 font-medium mb-6">
                                     You have a new order <span className="text-primary font-bold">#{newOrderAlert.orderId}</span> for <span className="text-slate-900 font-bold">₹{newOrderAlert.pricing?.total || newOrderAlert.total}</span>
                                 </p>
+
+                                {newOrderAlert.deliveryMethod === 'SCHEDULED' && (
+                                    <p className="w-full -mt-3 mb-6 p-3 rounded-2xl bg-amber-50 border border-amber-200 text-sm font-bold text-amber-800">
+                                        Advance order: {newOrderAlert.scheduledDate} ({newOrderAlert.timeSlot})
+                                    </p>
+                                )}
 
                                 {/* Timer Bar — width from real server deadline */}
                                 <div className="w-full bg-slate-100 h-2 rounded-full mb-8 overflow-hidden">

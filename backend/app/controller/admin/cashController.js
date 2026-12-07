@@ -4,8 +4,12 @@ import {
   getCashSettlementHistoryData,
   getDeliveryCashBalancesData,
   getRiderCashDetailsData,
-  settleRiderCashEntry,
+  // [DISABLED - admin settle not reconciling] settleRiderCashEntry only wrote a
+  // Transaction; rider wallet and orders stayed pending. Restore by
+  // uncommenting this and the old body of settleRiderCash below.
+  // settleRiderCashEntry,
 } from "../../services/admin/cashService.js";
+import { settleRiderCashByAdmin } from "../../services/finance/codRemittanceService.js";
 
 export const getDeliveryCashBalances = async (req, res) => {
   try {
@@ -25,18 +29,36 @@ export const getDeliveryCashBalances = async (req, res) => {
 export const settleRiderCash = async (req, res) => {
   try {
     const { riderId, amount, method } = req.body;
-    const settlement = await settleRiderCashEntry({ riderId, amount, method });
+    if (!riderId) {
+      return handleResponse(res, 400, "Missing riderId or invalid amount");
+    }
+    const result = await settleRiderCashByAdmin({
+      riderId,
+      amount: Number(amount),
+      method,
+      actorId: req.user?.id || null,
+    });
 
-    if (!settlement) {
+    if (!result) {
       return handleResponse(res, 404, "Rider not found");
     }
 
-    return handleResponse(res, 201, "Cash settled successfully", settlement);
+    return handleResponse(res, 201, "Cash settled successfully", {
+      ...(result.transaction?.toObject?.() || {}),
+      totalSettled: result.totalSettled,
+      orders: result.settledOrders,
+    });
   } catch (error) {
-    const statusCode =
-      error.message === "Missing riderId or invalid amount" ? 400 : 500;
-    return handleResponse(res, statusCode, error.message);
+    return handleResponse(res, error.statusCode || 500, error.message);
   }
+
+  // [DISABLED - admin settle not reconciling] old body:
+  // const { riderId, amount, method } = req.body;
+  // const settlement = await settleRiderCashEntry({ riderId, amount, method });
+  // if (!settlement) {
+  //   return handleResponse(res, 404, "Rider not found");
+  // }
+  // return handleResponse(res, 201, "Cash settled successfully", settlement);
 };
 
 export const getRiderCashDetails = async (req, res) => {

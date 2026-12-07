@@ -339,6 +339,23 @@ const orderSchema = new mongoose.Schema(
       // (already enforced) and an operational backfill.
       cancellationReversalApplied: { type: Boolean, default: false },
     },
+    // COD cash the rider hands to this order's outlet (seller) instead of
+    // the admin. Set when the seller confirms receipt: the seller keeps
+    // `sellerShare` and owes the admin `adminShare` (paid on admin request).
+    codSellerSettlement: {
+      status: {
+        type: String,
+        enum: ["PENDING_SELLER", "DISPUTED", "WITH_SELLER"],
+        default: undefined,
+      },
+      handover: { type: mongoose.Schema.Types.ObjectId, ref: "CodHandover", default: undefined },
+      cashAmount: { type: Number, default: undefined },
+      sellerShare: { type: Number, default: undefined },
+      adminShare: { type: Number, default: undefined },
+      adminSharePaid: { type: Number, default: undefined },
+      sellerPayoutCancelled: { type: Boolean, default: undefined },
+      confirmedAt: { type: Date, default: undefined },
+    },
     // Audit Phase 5 (C-2 + C-4 + H-2 + H-6 + H-7): canonical coupon
     // reference + frozen rule snapshot persisted at place-order so the
     // discount decision can be audited and per-user usage counts can be
@@ -457,6 +474,21 @@ const orderSchema = new mongoose.Schema(
       default: null,
       index: true,
     },
+    // When the "slot starts in 1 hour" reminder went to the seller.
+    scheduledReminderSentAt: {
+      type: Date,
+      default: null,
+    },
+    // When admins were told the store has not started this advance order.
+    scheduledAdminAlertAt: {
+      type: Date,
+      default: null,
+    },
+    // When admins were told no rider has taken this advance order.
+    scheduledRiderAlertAt: {
+      type: Date,
+      default: null,
+    },
     deliveryBoy: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "Delivery",
@@ -471,6 +503,63 @@ const orderSchema = new mongoose.Schema(
     deliveryPartner: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "Delivery",
+    },
+    /**
+     * Who delivers this order, copied from the city's delivery setting
+     * (CityDeliveryConfig) when the order is created.
+     *   mode OWN          -> our delivery partners (deliveryBoy)
+     *   mode THIRD_PARTY  -> external provider; deliveryBoy stays empty
+     * Orders created before this field existed have no mode and are OWN.
+     */
+    deliveryFulfillment: {
+      mode: { type: String, enum: ["OWN", "THIRD_PARTY"], default: undefined },
+      provider: { type: String, default: null },
+      city: { type: String, default: null },
+      vehicleMode: { type: String, default: null },
+      environment: { type: String, default: null }, // sandbox | production
+      // NOT_SENT -> CREATING -> CREATED ... -> DELIVERED / CANCELLED
+      // FAILED (create failed, can be retried) / PROVIDER_CANCELLED
+      status: { type: String, default: null },
+      providerOrderId: { type: String, default: null },
+      // Earlier provider orders of this order (cancelled by the provider and re-sent).
+      previousProviderOrderIds: { type: [String], default: undefined },
+      providerStatus: { type: String, default: null },
+      fulfilmentStatus: { type: String, default: null },
+      trackingUrl: { type: String, default: null },
+      estimatedFare: { type: Number, default: null },
+      partner: {
+        name: String,
+        phone: String,
+        vehicleNumber: String,
+        vehicleType: String,
+        lat: Number,
+        lng: Number,
+        updatedAt: Date,
+      },
+      // 4-digit code the customer gives the provider's rider at drop.
+      dropOtp: { type: String, default: null, select: false },
+      attempts: { type: Number, default: 0 },
+      lastError: { type: String, default: null },
+      // true when the last create call timed out: Delhivery may or may not
+      // have the order, so it is not retried automatically.
+      needsManualCheck: { type: Boolean, default: false },
+      nextRetryAt: { type: Date, default: null },
+      lockedAt: { type: Date, default: null },
+      createdAt: { type: Date, default: null },
+      lastSyncedAt: { type: Date, default: null },
+      cancelRequestedAt: { type: Date, default: null },
+      // Claim held while the provider cancel call is made.
+      cancelSentAt: { type: Date, default: null },
+      events: [
+        {
+          _id: false,
+          source: String, // create | webhook | poll | cancel | admin
+          status: String,
+          fulfilmentStatus: String,
+          at: { type: Date, default: Date.now },
+          note: String,
+        },
+      ],
     },
     cancelledBy: {
       type: String,
@@ -702,6 +791,14 @@ orderSchema.index({ workflowStatus: 1, sellerPendingExpiresAt: 1 });
 orderSchema.index({ workflowStatus: 1, deliverySearchExpiresAt: 1 });
 orderSchema.index({ returnStatus: 1, returnSearchExpiresAt: 1 });
 orderSchema.index({ deliveryBoy: 1, workflowStatus: 1 });
+orderSchema.index(
+  { "deliveryFulfillment.providerOrderId": 1 },
+  { partialFilterExpression: { "deliveryFulfillment.providerOrderId": { $type: "string" } } },
+);
+orderSchema.index(
+  { "deliveryFulfillment.mode": 1, "deliveryFulfillment.status": 1 },
+  { partialFilterExpression: { "deliveryFulfillment.mode": "THIRD_PARTY" } },
+);
 orderSchema.index({ paymentMode: 1, paymentStatus: 1, createdAt: -1 });
 orderSchema.index({ orderStatus: 1, "settlementStatus.overall": 1, createdAt: -1 });
 orderSchema.index({ seller: 1, "settlementStatus.sellerPayout": 1, status: 1 });
@@ -725,6 +822,29 @@ orderSchema.index(
     partialFilterExpression: { "placement.idempotencyKeyExpiry": { $type: "date" } }
   }
 );
+
+// New orders copy their city's delivery method (own team vs third party), so a
+// later change to the city setting only affects orders placed after it.
+// If the lookup fails the field stays empty and is resolved when the seller
+// accepts (see sellerAcceptAtomic).
+orderSchema.pre('save', async function() {
+  if (!this.isNew || this.deliveryFulfillment?.mode || !this.seller) return;
+  try {
+    const { resolveDeliveryModeForSeller } = await import(
+      "../services/thirdPartyDelivery/cityDeliveryConfigService.js"
+    );
+    const r = await resolveDeliveryModeForSeller(this.seller);
+    this.deliveryFulfillment = {
+      mode: r.mode,
+      provider: r.provider,
+      city: r.city,
+      vehicleMode: r.vehicleMode,
+      status: r.mode === "THIRD_PARTY" ? "NOT_SENT" : null,
+    };
+  } catch (err) {
+    console.warn("[order] delivery method lookup failed; resolved at seller accept:", err.message);
+  }
+});
 
 orderSchema.pre('save', function(next) {
   if (!this.orderStatus) {

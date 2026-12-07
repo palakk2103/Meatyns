@@ -6,6 +6,10 @@ import {
   cancelOrder,
   updateOrderStatus,
   getSellerOrders,
+  getDueScheduledOrders,
+  getUnconfirmedScheduledOrders,
+  getAssignableRiders,
+  assignRider,
   getAvailableOrders,
   acceptOrder,
   skipOrder,
@@ -122,6 +126,31 @@ router.get(
   allowRoles("admin", "seller"),
   requireApprovedSeller,
   getSellerOrders,
+);
+router.get(
+  "/seller-scheduled-due",
+  verifyToken,
+  allowRoles("seller"),
+  requireApprovedSeller,
+  getDueScheduledOrders,
+);
+router.get(
+  "/admin-scheduled-unconfirmed",
+  verifyToken,
+  allowRoles("admin"),
+  getUnconfirmedScheduledOrders,
+);
+router.get(
+  "/:orderId/assignable-riders",
+  verifyToken,
+  allowRoles("admin"),
+  getAssignableRiders,
+);
+router.put(
+  "/:orderId/assign-rider",
+  verifyToken,
+  allowRoles("admin"),
+  assignRider,
 );
 router.put(
   "/status/:orderId",

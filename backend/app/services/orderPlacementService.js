@@ -52,6 +52,7 @@ import { emitNotificationEvent } from "../modules/notifications/notification.emi
 import { NOTIFICATION_EVENTS } from "../modules/notifications/notification.constants.js";
 import * as logger from "./logger.js";
 import { assertPilotAllowedCustomer } from "../utils/customerPilotAccess.js";
+import { assertCodAllowed } from "./cityPaymentConfigService.js";
 
 const IDEMPOTENCY_RECORD_TTL_MS = 24 * 60 * 60 * 1000;
 
@@ -458,6 +459,13 @@ export async function placeOrderAtomic({
     });
 
 
+
+    // City COD rules (admin/seller): COD may be off for the city, or capped
+    // by cart weight. The checkout hides COD in those cases; this stops a
+    // stale or modified client from placing it anyway.
+    if (paymentMode === "COD") {
+      await assertCodAllowed(pricingSnapshot.sellerBreakdownEntries);
+    }
 
     if (normalizedPayload.deliveryMethod === "EXPRESS") {
       const blocked = await isExpressBlockedForSellers(

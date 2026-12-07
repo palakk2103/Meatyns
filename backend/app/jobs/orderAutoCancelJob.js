@@ -10,6 +10,7 @@ import { compensateOrderCancellation } from "../services/orderCompensation.js";
 import { emitNotificationEvent } from "../modules/notifications/notification.emitter.js";
 import { NOTIFICATION_EVENTS } from "../modules/notifications/notification.constants.js";
 import logger from "../services/logger.js";
+import { sendDueScheduledReminders, sendUnconfirmedAdminAlerts } from "../services/scheduledOrderService.js";
 
 dotenv.config();
 
@@ -29,6 +30,17 @@ const autoCancelExpiredOrders = async () => {
   
   try {
     const now = new Date();
+
+    // Advance orders: remind the seller 1 hour before the slot.
+    try {
+      await sendDueScheduledReminders(now);
+      await sendUnconfirmedAdminAlerts(now);
+    } catch (err) {
+      logger.error('scheduled order reminder failed', {
+        jobName: 'orderAutoCancelJob',
+        error: err.message,
+      });
+    }
 
     const v2Expired = await Order.find({
       workflowVersion: { $gte: 2 },

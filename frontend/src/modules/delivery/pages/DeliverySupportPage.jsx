@@ -41,8 +41,10 @@ const RIDER_FAQS = [
   {
     category: "Orders & Navigation",
     question: "How do I deposit Cash on Delivery (COD) collections?",
+    // [REPLACED - COD page] old answer:
+    // "All cash collected from customers is tracked in your COD Cash balance. You must deposit COD collections through UPI or at the nearest Meatyns Partner Hub when your COD balance reaches the permitted ceiling limit.",
     answer:
-      "All cash collected from customers is tracked in your COD Cash balance. You must deposit COD collections through UPI or at the nearest Meatyns Partner Hub when your COD balance reaches the permitted ceiling limit.",
+      "Open COD Cash. If you have the money online, tap Pay Online to pay the admin. If you only have cash, give each outlet the cash of its orders and tap \"Gave cash to outlet\"; the outlet then confirms it in its app. Your delivery earning is already kept out of these amounts.",
   },
   {
     category: "Emergencies & Safety",

@@ -151,3 +151,38 @@ export async function getDeliveryPartnerIdsWithinCustomerRadius(customerLocation
   const lng = customerLocation?.lng;
   return getDeliveryPartnerIdsWithinRadius(lat, lng, radiusKm);
 }
+
+/**
+ * Verified riders for manual assignment: online first, then nearest to the
+ * store. Offline riders are listed too, since the admin can phone them.
+ */
+export async function listAssignableRiders(sellerId) {
+  const seller = await Seller.findById(sellerId).select("location").lean();
+  const [lng, lat] = seller?.location?.coordinates || [];
+  const hasPoint = (a, b) =>
+    Number.isFinite(a) && Number.isFinite(b) && (Math.abs(a) > 1e-5 || Math.abs(b) > 1e-5);
+
+  const riders = await Delivery.find({ isVerified: true })
+    .select("name phone isOnline location")
+    .lean();
+
+  return riders
+    .map((r) => {
+      const [rLng, rLat] = r.location?.coordinates || [];
+      const known = hasPoint(lat, lng) && hasPoint(rLat, rLng);
+      return {
+        _id: r._id,
+        name: r.name,
+        phone: r.phone,
+        isOnline: Boolean(r.isOnline),
+        distanceKm: known
+          ? Math.round(distanceMeters(lat, lng, rLat, rLng) / 100) / 10
+          : null,
+      };
+    })
+    .sort(
+      (a, b) =>
+        Number(b.isOnline) - Number(a.isOnline) ||
+        (a.distanceKm ?? Infinity) - (b.distanceKm ?? Infinity),
+    );
+}

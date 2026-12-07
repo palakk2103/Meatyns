@@ -16,6 +16,7 @@ const OrderProgressTracker = ({
   estimatedArrivalText = "12:45 PM",
   arrivingInText = "8 mins",
   totalDistanceText = "—",
+  hideEta = false,
 }) => {
   const status = getLegacyStatusFromOrder(order);
   const currentStage = STATUS_TO_STAGE[status] || "confirmed";
@@ -158,7 +159,7 @@ const OrderProgressTracker = ({
       </motion.div>
 
       {/* ETA Display */}
-      {status !== "delivered" && (
+      {status !== "delivered" && !hideEta && (
         <div className="mt-6 pt-5 border-t border-slate-100">
           <div className="flex items-center justify-between bg-amber-50 rounded-2xl p-4 gap-4">
             <div className="flex items-center gap-3">

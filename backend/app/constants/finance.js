@@ -154,6 +154,10 @@ export const FINANCE_AUDIT_ACTION = {
   FINANCE_ADJUSTMENT_APPLIED: "FINANCE_ADJUSTMENT_APPLIED",
   ADMIN_WALLET_CREDIT: "ADMIN_WALLET_CREDIT",
   ADMIN_WALLET_DEBIT: "ADMIN_WALLET_DEBIT",
+  // COD cash handed by the rider to the order's outlet (seller confirmed).
+  COD_HANDED_TO_SELLER: "COD_HANDED_TO_SELLER",
+  // Seller paid the admin's share of the COD cash it holds.
+  SELLER_COD_ADMIN_SHARE_PAID: "SELLER_COD_ADMIN_SHARE_PAID",
 };
 
 // Audit Phase 4 (C-1 + H-5): when this flag is on, `grandTotal` is

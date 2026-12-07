@@ -19,7 +19,11 @@ import {
   updateCashInHand,
 } from "./walletService.js";
 import { createPendingPayoutForOrder } from "./payoutService.js";
-import { processOrderDeliveryLoyalty } from "../loyaltyService.js";
+// [DISABLED - loyalty rewards] Switched off until the client wants it. To turn
+// it back on, uncomment this import and the call in settleDeliveredOrder, and
+// first fix: add LOYALTY_REWARD_CREDITED to FINANCE_AUDIT_ACTION, and add
+// financeFlags.loyaltyRewardCredited / loyaltyRewardCoins to the order model.
+// import { processOrderDeliveryLoyalty } from "../loyaltyService.js";
 import { processOrderDeliveryReferral } from "../referralService.js";
 
 function toOrderIdQuery(orderOrId) {
@@ -226,6 +230,15 @@ export async function createPendingRiderPayout(order, { session, actorId } = {})
     return null;
   }
   if (order.financeFlags?.riderPayoutQueued) return null;
+
+  // COD: the rider keeps the payout out of the cash collected (the COD due is
+  // grand total minus rider payout, see handleCodOrderFinance), so queueing
+  // a payout as well paid the rider twice.
+  if (order.paymentMode === "COD") {
+    order.set("financeFlags.riderPayoutQueued", true);
+    order.set("settlementStatus.riderPayout", "COMPLETED");
+    return null;
+  }
 
   const amount = roundCurrency(order.paymentBreakdown?.riderPayoutTotal || 0);
   if (amount <= 0) {
@@ -597,11 +610,12 @@ export async function settleDeliveredOrder(orderOrId, { actorId = null } = {}) {
     await creditAdminEarning(order, { session, actorId });
 
     // Phase 5: Automated Loyalty and Referral Settlement
-    try {
-      await processOrderDeliveryLoyalty(order, { session });
-    } catch (loyaltyErr) {
-      console.error("[Loyalty] Error during settlement loyalty reward:", loyaltyErr);
-    }
+    // [DISABLED - loyalty rewards] see the note at the commented import above.
+    // try {
+    //   await processOrderDeliveryLoyalty(order, { session });
+    // } catch (loyaltyErr) {
+    //   console.error("[Loyalty] Error during settlement loyalty reward:", loyaltyErr);
+    // }
     try {
       await processOrderDeliveryReferral(order, { session });
     } catch (referralErr) {

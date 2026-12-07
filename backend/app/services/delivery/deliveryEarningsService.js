@@ -209,14 +209,69 @@ async function computeDeliveryEarnings(deliveryBoyId) {
     });
   }
 
+  const balance = await getRiderWithdrawableBalance(deliveryBoyId);
+
   return {
     totalEarnings,
-    onlinePay,
+    // Earnings paid through the app (COD earnings were kept from the cash).
+    onlinePay: roundCurrency(Math.max(onlinePay - balance.keptFromCodCash, 0)),
+    keptFromCodCash: balance.keptFromCodCash,
+    withdrawableBalance: balance.withdrawableBalance,
+    pendingWithdrawals: balance.pendingWithdrawals,
     incentives,
     tipsReceived,
     cashCollected,
     chartData,
     transactions: transactions.slice(0, 20),
+  };
+}
+
+// Cash the rider physically holds / hands over: never withdrawable money.
+const CASH_TRANSACTION_TYPES = new Set(["Cash Collection", "Cash Settlement"]);
+
+/**
+ * What the rider can withdraw: settled earnings minus withdrawals (settled
+ * and still pending). Not counted:
+ *   - "Cash Collection" / "Cash Settlement" rows: COD cash in the rider's hand;
+ *   - the earning of a COD order: the rider already kept it out of the
+ *     customer's cash (COD due = grand total - rider payout).
+ */
+export async function getRiderWithdrawableBalance(rawId) {
+  const deliveryBoyId = toDeliveryBoyId(rawId);
+  const transactions = await Transaction.find({ user: deliveryBoyId, userModel: "Delivery" })
+    .select("type amount status order meta")
+    .lean();
+
+  const earningOrderIds = transactions
+    .filter((t) => t.type === "Delivery Earning" && t.order && !t.meta?.keptFromCodCash)
+    .map((t) => t.order);
+  const codOrderIds = new Set(
+    earningOrderIds.length
+      ? (await Order.find({ _id: { $in: earningOrderIds }, paymentMode: "COD" }).select("_id").lean()).map((o) =>
+          String(o._id),
+        )
+      : [],
+  );
+  const keptFromCash = (t) =>
+    t.type === "Delivery Earning" && (t.meta?.keptFromCodCash || (t.order && codOrderIds.has(String(t.order))));
+
+  let settled = 0;
+  let keptInCash = 0;
+  let pendingWithdrawals = 0;
+  for (const t of transactions) {
+    if (CASH_TRANSACTION_TYPES.has(t.type)) continue;
+    if (t.status === "Settled") {
+      if (keptFromCash(t)) keptInCash += Number(t.amount || 0);
+      else settled += Number(t.amount || 0);
+    } else if ((t.status === "Pending" || t.status === "Processing") && t.type === "Withdrawal") {
+      pendingWithdrawals += Math.abs(Number(t.amount || 0));
+    }
+  }
+
+  return {
+    withdrawableBalance: roundCurrency(Math.max(settled - pendingWithdrawals, 0)),
+    pendingWithdrawals: roundCurrency(pendingWithdrawals),
+    keptFromCodCash: roundCurrency(keptInCash),
   };
 }
 

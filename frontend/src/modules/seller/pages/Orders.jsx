@@ -39,6 +39,7 @@ import { Loader2 } from 'lucide-react';
 import Pagination from '@shared/components/ui/Pagination';
 import { DatePicker } from "@/components/ui/date-picker";
 import { getOrderStatusVariant } from '../components/orders';
+import ThirdPartyDeliveryPanel from '@shared/components/ThirdPartyDeliveryPanel';
 
 
 const Orders = () => {
@@ -92,6 +93,23 @@ const Orders = () => {
         fetchOrders(page, false);
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [page, startDate, endDate]);
+
+    // Third-party (Delhivery) delivery: re-send a failed hand-off / pull latest status.
+    const handleThirdPartyAction = async (action) => {
+        if (!selectedOrder) return;
+        try {
+            const res = action === 'retry'
+                ? await sellerApi.retryThirdPartyOrder(selectedOrder.id)
+                : await sellerApi.refreshThirdPartyOrder(selectedOrder.id);
+            showToast(res.data?.message || 'Done', 'success');
+            const fresh = res.data?.result?.order?.deliveryFulfillment;
+            if (fresh) setSelectedOrder((o) => (o ? { ...o, deliveryFulfillment: fresh } : o));
+        } catch (error) {
+            showToast(error.response?.data?.message || 'Delivery partner request failed', 'error');
+        } finally {
+            fetchOrders(page);
+        }
+    };
 
     const fetchOrders = async (requestedPage = 1, showPageLoader = false) => {
         try {
@@ -164,6 +182,7 @@ const Orders = () => {
                         ? Number(order.paymentBreakdown.sellerPayoutTotal)
                         : null,
                 deliveryMethod: order.deliveryMethod || 'NORMAL',
+                deliveryFulfillment: order.deliveryFulfillment || null,
                 scheduledDate: order.scheduledDate || null,
                 scheduledStartTime: order.scheduledStartTime || null,
                 scheduledEndTime: order.scheduledEndTime || null,
@@ -955,6 +974,14 @@ const Orders = () => {
                                                         {selectedOrder.address}
                                                     </p>
                                                 </div>
+
+                                                {selectedOrder.deliveryFulfillment?.mode === 'THIRD_PARTY' && (
+                                                    <ThirdPartyDeliveryPanel
+                                                        order={{ ...selectedOrder, orderId: selectedOrder.id }}
+                                                        onRetry={() => handleThirdPartyAction('retry')}
+                                                        onRefresh={() => handleThirdPartyAction('refresh')}
+                                                    />
+                                                )}
 
                                                 {selectedOrder.storeAddress && (
                                                     <div>

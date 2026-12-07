@@ -9,7 +9,11 @@ import OrderDetails from "../pages/OrderDetails";
 import Navigation from "../pages/Navigation";
 import DeliveryConfirmation from "../pages/DeliveryConfirmation";
 import EarningsPage from "../pages/EarningsPage";
-import CodCash from "../pages/CodCash";
+// [REPLACED - COD page] old COD page. CodOutlets now has both "Pay admin
+// online" and "Give cash to outlet". Kept on disk; to restore, uncomment
+// this import and its route below.
+// import CodCash from "../pages/CodCash";
+import CodOutlets from "../pages/CodOutlets";
 import OrderHistory from "../pages/OrderHistory";
 import Profile from "../pages/Profile";
 import PersonalDetails from "../pages/profile/PersonalDetails";
@@ -38,7 +42,8 @@ const DeliveryRoutes = () => {
         <Route path="navigation" element={<Navigation />} />
         <Route path="confirm-delivery/:orderId" element={<DeliveryConfirmation />} />
         <Route path="earnings" element={<EarningsPage />} />
-        <Route path="cod-cash" element={<CodCash />} />
+        {/* [REPLACED - COD page] <Route path="cod-cash" element={<CodCash />} /> */}
+        <Route path="cod-cash" element={<CodOutlets />} />
         <Route path="history" element={<OrderHistory />} />
         <Route path="profile" element={<Profile />} />
         <Route path="profile/personal-details" element={<PersonalDetails />} />

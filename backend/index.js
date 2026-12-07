@@ -29,6 +29,11 @@ import {
 } from "./app/core/shutdown.js";
 import { registerScheduledJob, startScheduledJobs } from "./app/services/distributedScheduler.js";
 import { getOrderAutoCancelJobHandler, getOrderAutoCancelJobInterval } from "./app/jobs/orderAutoCancelJob.js";
+import {
+  isThirdPartyDeliveryJobEnabled,
+  getThirdPartyDeliveryJobHandler,
+  getThirdPartyDeliveryJobInterval,
+} from "./app/jobs/thirdPartyDeliveryJob.js";
 import { getReturnWindowReleaseJobHandler, getReturnWindowReleaseJobInterval } from "./app/jobs/returnWindowReleaseJob.js";
 import {
   getPayoutBatchJobHandler,
@@ -50,11 +55,13 @@ import {
   getAbandonedCartJobInterval,
   isAbandonedCartJobEnabled,
 } from "./app/jobs/abandonedCartJob.js";
-import {
-  getSubscriptionOrderJobHandler,
-  getSubscriptionOrderJobInterval,
-  isSubscriptionOrderJobEnabled,
-} from "./app/jobs/subscriptionOrderJob.js";
+// [DISABLED - subscriptions] Feature turned off on client request (2026-12-05).
+// To restore: uncomment this import and the two job lines marked below.
+// import {
+//   getSubscriptionOrderJobHandler,
+//   getSubscriptionOrderJobInterval,
+//   isSubscriptionOrderJobEnabled,
+// } from "./app/jobs/subscriptionOrderJob.js";
 import logger from "./app/services/logger.js";
 import {
   ensureUploadsDir,
@@ -419,14 +426,23 @@ async function startScheduler() {
     );
   }
 
-  // Phase 5 automated recurring subscription order processor
-  if (isSubscriptionOrderJobEnabled()) {
+  // Third-party delivery (Delhivery): retry failed hand-offs + poll status
+  if (isThirdPartyDeliveryJobEnabled()) {
     registerScheduledJob(
-      'subscriptionOrderJob',
-      getSubscriptionOrderJobInterval(),
-      getSubscriptionOrderJobHandler()
+      'thirdPartyDeliveryJob',
+      getThirdPartyDeliveryJobInterval(),
+      getThirdPartyDeliveryJobHandler()
     );
   }
+
+  // [DISABLED - subscriptions] Phase 5 automated recurring subscription order processor
+  // if (isSubscriptionOrderJobEnabled()) {
+  //   registerScheduledJob(
+  //     'subscriptionOrderJob',
+  //     getSubscriptionOrderJobInterval(),
+  //     getSubscriptionOrderJobHandler()
+  //   );
+  // }
 
   // Start all registered jobs
   await startScheduledJobs();
@@ -437,7 +453,9 @@ async function startScheduler() {
   if (isWalletLedgerVerifierEnabled()) scheduledJobs.push('walletLedgerVerifierJob');
   if (isFirebaseTrackingCleanupJobEnabled()) scheduledJobs.push('firebaseTrackingCleanupJob');
   if (isAbandonedCartJobEnabled()) scheduledJobs.push('abandonedCartJob');
-  if (isSubscriptionOrderJobEnabled()) scheduledJobs.push('subscriptionOrderJob');
+  // [DISABLED - subscriptions]
+  // if (isSubscriptionOrderJobEnabled()) scheduledJobs.push('subscriptionOrderJob');
+  if (isThirdPartyDeliveryJobEnabled()) scheduledJobs.push('thirdPartyDeliveryJob');
   logger.info('Scheduler started', {
     jobs: scheduledJobs,
     role: getProcessRole()

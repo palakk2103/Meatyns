@@ -200,6 +200,8 @@ export async function queueRiderPayouts({ orderIds = [] } = {}) {
     status: "delivered",
     "settlementStatus.riderPayout": { $ne: "COMPLETED" },
     deliveryBoy: { $ne: null },
+    // COD riders keep their payout out of the cash; never queue it again.
+    paymentMode: { $ne: "COD" },
   };
   if (Array.isArray(orderIds) && orderIds.length > 0) {
     query._id = { $in: orderIds };

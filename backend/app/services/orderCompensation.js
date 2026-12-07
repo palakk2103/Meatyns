@@ -28,6 +28,13 @@ export async function compensateOrderCancellation(order, orderIdString, opts = {
   const { actorId = null, reason = "Cancelled before settlement" } = opts;
 
   const existing = await Order.findById(order._id);
+  // Third-party delivery: cancel the partner's order too (never throws).
+  if (existing?.deliveryFulfillment?.mode === "THIRD_PARTY") {
+    const { cancelThirdPartyForOrder } = await import(
+      "./thirdPartyDelivery/thirdPartyDispatchService.js"
+    );
+    await cancelThirdPartyForOrder(existing._id, { source: "cancel" });
+  }
   if (existing) {
     await releaseReservedStockForOrder(existing, {
       reason: "Cancelled",
