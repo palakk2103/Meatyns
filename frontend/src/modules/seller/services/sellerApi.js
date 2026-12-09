@@ -22,7 +22,6 @@ export const sellerApi = {
     // Others
     getStats: (range) => axiosInstance.get('/seller/stats', { params: { range } }),
     getOrders: (params) => axiosInstance.get('/orders/seller-orders', { params }),
-    getDueScheduledOrders: () => axiosInstance.get('/orders/seller-scheduled-due'),
     updateOrderStatus: (orderId, data) => axiosInstance.put(`/orders/status/${orderId}`, data),
     getEarnings: () => axiosInstance.get('/seller/earnings'),
     getWalletSummary: () => axiosInstance.get('/seller/wallet/summary'),
@@ -32,9 +31,6 @@ export const sellerApi = {
     saveDeliveryMethod: (data) => axiosInstance.put('/seller/delivery-config', data),
     retryThirdPartyOrder: (orderId) => axiosInstance.post(`/seller/delivery-config/orders/${encodeURIComponent(orderId)}/retry`),
     refreshThirdPartyOrder: (orderId) => axiosInstance.post(`/seller/delivery-config/orders/${encodeURIComponent(orderId)}/refresh`),
-    // City COD rules (COD on/off, max kg per COD order) — own city only
-    getCodRules: () => axiosInstance.get('/seller/payment-config'),
-    saveCodRules: (data) => axiosInstance.put('/seller/payment-config', data),
     updateProfile: (data) => axiosInstance.put('/seller/profile', data),
     deleteAccount: () => axiosInstance.delete('/seller/profile'),
     toggleStoreStatus: (data) => axiosInstance.patch('/seller/store-status', data),

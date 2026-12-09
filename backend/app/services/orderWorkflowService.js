@@ -14,7 +14,6 @@ import {
   workflowFromLegacyStatus,
   DEFAULT_SELLER_TIMEOUT_MS,
   DEFAULT_DELIVERY_TIMEOUT_MS,
-  NO_RIDER_CANCEL_MS,
   DEFAULT_RETURN_PICKUP_TIMEOUT_MS,
   RETURN_PICKUP_SEARCH_MAX_ATTEMPTS,
   INITIAL_RETURN_PICKUP_RADIUS_M,
@@ -34,7 +33,6 @@ import {
 import {
   emitOrderStatusUpdate,
   emitToSeller,
-  emitToDelivery,
   emitDeliveryBroadcastForSeller,
   emitReturnBroadcastForCustomer,
   emitToCustomer,
@@ -48,7 +46,7 @@ import { emitNotificationEvent } from "../modules/notifications/notification.emi
 import logger from "./logger.js";
 import { NOTIFICATION_EVENTS } from "../modules/notifications/notification.constants.js";
 import { resolveDeliveryModeForSeller } from "./thirdPartyDelivery/cityDeliveryConfigService.js";
-import { isBeforePrepWindow, alertAdminsNoRider } from "./scheduledOrderService.js";
+import { dispatchThirdPartyOrder } from "./thirdPartyDelivery/thirdPartyDispatchService.js";
 
 const DELIVERY_SEARCH_MAX_ATTEMPTS = () =>
   parseInt(process.env.DELIVERY_SEARCH_MAX_ATTEMPTS || "3", 10);
@@ -154,10 +152,6 @@ export async function removeReturnPickupTimeoutJob(orderId, attempt = 1) {
 
 /**
  * Seller accepts: SELLER_PENDING -> DELIVERY_SEARCH (atomic).
- *
- * Advance orders accepted before their prep window stop at SELLER_ACCEPTED
- * (nothing goes to any rider); accepting the 1-hour reminder moves them from
- * SELLER_ACCEPTED -> DELIVERY_SEARCH.
  */
 export async function sellerAcceptAtomic(sellerId, orderId) {
   orderId = await requireCanonicalOrderId(orderId);
@@ -169,23 +163,8 @@ export async function sellerAcceptAtomic(sellerId, orderId) {
   // without it (placed before this setting existed, or the lookup failed)
   // get the city's current method now.
   const existing = await Order.findOne({ orderId, seller: sellerId })
-    .select("deliveryFulfillment.mode workflowStatus deliveryMethod scheduledDate scheduledStartTime")
+    .select("deliveryFulfillment.mode")
     .lean();
-
-  const releasing = existing?.workflowStatus === WORKFLOW_STATUS.SELLER_ACCEPTED;
-  if (releasing && isBeforePrepWindow(existing, now)) {
-    const err = new Error(
-      "This advance order is already accepted. You will get a reminder 1 hour before its slot.",
-    );
-    err.statusCode = 409;
-    throw err;
-  }
-  if (existing && !releasing && isBeforePrepWindow(existing, now)) {
-    return sellerHoldScheduled(sellerId, orderId, now);
-  }
-  const fromStatus = releasing
-    ? WORKFLOW_STATUS.SELLER_ACCEPTED
-    : WORKFLOW_STATUS.SELLER_PENDING;
   let fulfillmentSet = null;
   let deliveryMode = existing?.deliveryFulfillment?.mode || null;
   if (existing && !deliveryMode) {
@@ -200,7 +179,7 @@ export async function sellerAcceptAtomic(sellerId, orderId) {
     };
   }
   if (deliveryMode === "THIRD_PARTY") {
-    return sellerAcceptThirdParty(sellerId, orderId, now, fulfillmentSet, fromStatus);
+    return sellerAcceptThirdParty(sellerId, orderId, now, fulfillmentSet);
   }
 
   const updated = await Order.findOneAndUpdate(
@@ -208,7 +187,22 @@ export async function sellerAcceptAtomic(sellerId, orderId) {
       orderId,
       seller: sellerId,
       workflowVersion: { $gte: 2 },
-      ...acceptableFrom(fromStatus, now),
+      workflowStatus: WORKFLOW_STATUS.SELLER_PENDING,
+      $and: [
+        {
+          $or: [
+            { sellerPendingExpiresAt: { $gt: now } },
+            { sellerPendingExpiresAt: null },
+            { sellerPendingExpiresAt: { $exists: false } },
+          ],
+        },
+        {
+          $or: [
+            { paymentMode: { $ne: "ONLINE" } },
+            { paymentStatus: "PAID" },
+          ],
+        },
+      ],
     },
     {
       $set: {
@@ -279,13 +273,28 @@ export async function sellerAcceptAtomic(sellerId, orderId) {
  * deliverySearchExpiresAt stays empty so the rider-search timeout never
  * cancels it; the provider sweep retries failed hand-offs instead.
  */
-async function sellerAcceptThirdParty(sellerId, orderId, now, fulfillmentSet, fromStatus) {
+async function sellerAcceptThirdParty(sellerId, orderId, now, fulfillmentSet) {
   const updated = await Order.findOneAndUpdate(
     {
       orderId,
       seller: sellerId,
       workflowVersion: { $gte: 2 },
-      ...acceptableFrom(fromStatus, now),
+      workflowStatus: WORKFLOW_STATUS.SELLER_PENDING,
+      $and: [
+        {
+          $or: [
+            { sellerPendingExpiresAt: { $gt: now } },
+            { sellerPendingExpiresAt: null },
+            { sellerPendingExpiresAt: { $exists: false } },
+          ],
+        },
+        {
+          $or: [
+            { paymentMode: { $ne: "ONLINE" } },
+            { paymentStatus: "PAID" },
+          ],
+        },
+      ],
     },
     {
       $set: {
@@ -327,72 +336,14 @@ async function sellerAcceptThirdParty(sellerId, orderId, now, fulfillmentSet, fr
     sellerId: updated.seller?._id || updated.seller,
   });
 
-  // The provider is called only once the seller marks the order Packed
-  // (see updateOrderStatus), so its rider never waits for an unpacked order.
-  return updated;
-}
-
-/** Filter for the state an accept starts from. */
-function acceptableFrom(fromStatus, now) {
-  if (fromStatus === WORKFLOW_STATUS.SELLER_ACCEPTED) {
-    return { workflowStatus: WORKFLOW_STATUS.SELLER_ACCEPTED };
-  }
-  return {
-    workflowStatus: WORKFLOW_STATUS.SELLER_PENDING,
-    $and: [
-      {
-        $or: [
-          { sellerPendingExpiresAt: { $gt: now } },
-          { sellerPendingExpiresAt: null },
-          { sellerPendingExpiresAt: { $exists: false } },
-        ],
-      },
-      {
-        $or: [{ paymentMode: { $ne: "ONLINE" } }, { paymentStatus: "PAID" }],
-      },
-    ],
-  };
-}
-
-/** First accept of an advance order: confirm the booking, start nothing. */
-async function sellerHoldScheduled(sellerId, orderId, now) {
-  const updated = await Order.findOneAndUpdate(
-    {
-      orderId,
-      seller: sellerId,
-      workflowVersion: { $gte: 2 },
-      ...acceptableFrom(WORKFLOW_STATUS.SELLER_PENDING, now),
-    },
-    {
-      $set: {
-        workflowStatus: WORKFLOW_STATUS.SELLER_ACCEPTED,
-        status: legacyStatusFromWorkflow(WORKFLOW_STATUS.SELLER_ACCEPTED),
-        sellerAcceptedAt: now,
-      },
-      $unset: { expiresAt: 1 },
-    },
-    { new: true },
-  );
-  if (!updated) {
-    const err = new Error("Order not available for acceptance or expired");
-    err.statusCode = 409;
-    throw err;
-  }
-
-  await removeSellerTimeoutJob(orderId);
-  emitOrderStatusUpdate(
-    updated.orderId,
-    { workflowStatus: WORKFLOW_STATUS.SELLER_ACCEPTED },
-    updated.customer,
-  );
-  emitNotificationEvent(NOTIFICATION_EVENTS.ORDER_CONFIRMED, {
-    orderId: updated.orderId,
-    customerId: updated.customer,
-    userId: updated.customer,
-    sellerId: updated.seller,
-    deliveryMethod: updated.deliveryMethod,
-    scheduledDate: updated.scheduledDate,
+  // Don't hold the seller's request on the provider API; failures are
+  // stored on the order and retried by the third-party delivery sweep.
+  setImmediate(() => {
+    dispatchThirdPartyOrder(updated.orderId, { source: "accept" }).catch((e) =>
+      logger.error("Third-party dispatch after accept failed", { orderId: updated.orderId, error: e.message }),
+    );
   });
+
   return updated;
 }
 
@@ -543,6 +494,18 @@ export async function deliveryAcceptAtomic(deliveryId, orderId, idempotencyKey) 
     throw err;
   }
 
+  await removeDeliveryTimeoutJob(orderId, updated.deliverySearchMeta?.attempt || 1);
+
+  const lastBroadcast = await DeliveryAssignment.findOne({
+    orderId,
+    status: "broadcasting",
+  }).sort({ createdAt: -1 });
+  if (lastBroadcast) {
+    lastBroadcast.status = "assigned";
+    lastBroadcast.winnerDeliveryId = deliveryOid;
+    await lastBroadcast.save();
+  }
+
   if (idempotencyKey) {
     try {
       const redis = getRedisClient();
@@ -557,25 +520,6 @@ export async function deliveryAcceptAtomic(deliveryId, orderId, idempotencyKey) 
     } catch {
       /* ignore */
     }
-  }
-
-  await announceRiderAssigned(updated, deliveryOid);
-
-  return { order: updated, duplicate: false };
-}
-
-/** Everything that follows an order getting its rider (accepted or assigned). */
-async function announceRiderAssigned(updated, deliveryOid) {
-  await removeDeliveryTimeoutJob(updated.orderId, updated.deliverySearchMeta?.attempt || 1);
-
-  const lastBroadcast = await DeliveryAssignment.findOne({
-    orderId: updated.orderId,
-    status: "broadcasting",
-  }).sort({ createdAt: -1 });
-  if (lastBroadcast) {
-    lastBroadcast.status = "assigned";
-    lastBroadcast.winnerDeliveryId = deliveryOid;
-    await lastBroadcast.save();
   }
 
   emitNotificationEvent(NOTIFICATION_EVENTS.DELIVERY_ASSIGNED, {
@@ -595,63 +539,8 @@ async function announceRiderAssigned(updated, deliveryOid) {
     },
     updated.customer,
   );
-}
 
-/**
- * Admin gives a waiting order to a rider (after calling them). Unlike a rider's
- * own Accept it ignores the round timer, earlier skips and the online flag.
- */
-export async function adminAssignRiderAtomic(orderId, deliveryId) {
-  orderId = await requireCanonicalOrderId(orderId);
-  const deliveryOid = toDeliveryObjectId(deliveryId);
-  const rider = deliveryOid
-    ? await Delivery.findOne({ _id: deliveryOid, isVerified: true }).select("_id").lean()
-    : null;
-  if (!rider) {
-    const err = new Error("Choose a verified delivery partner");
-    err.statusCode = 400;
-    throw err;
-  }
-
-  const existing = await Order.findOne({ orderId }).select("status").lean();
-  const updated = await Order.findOneAndUpdate(
-    {
-      orderId,
-      workflowVersion: { $gte: 2 },
-      workflowStatus: WORKFLOW_STATUS.DELIVERY_SEARCH,
-      deliveryBoy: null,
-      status: { $ne: "cancelled" },
-      "deliveryFulfillment.mode": { $ne: "THIRD_PARTY" },
-    },
-    {
-      $set: {
-        deliveryBoy: deliveryOid,
-        workflowStatus: WORKFLOW_STATUS.DELIVERY_ASSIGNED,
-        status:
-          existing?.status === "packed"
-            ? "packed"
-            : legacyStatusFromWorkflow(WORKFLOW_STATUS.DELIVERY_ASSIGNED),
-        assignedAt: new Date(),
-        deliveryRiderStep: 1,
-      },
-      $inc: { assignmentVersion: 1 },
-    },
-    { new: true },
-  );
-  if (!updated) {
-    const err = new Error("This order is not waiting for a delivery partner");
-    err.statusCode = 409;
-    throw err;
-  }
-
-  // The rider did not tap Accept, so tell their app to open the order. Sent
-  // before the withdrawal so an open request popup closes cleanly.
-  emitToDelivery(deliveryOid, {
-    event: "delivery:assigned",
-    payload: { orderId: updated.orderId },
-  });
-  await announceRiderAssigned(updated, deliveryOid);
-  return updated;
+  return { order: updated, duplicate: false };
 }
 
 export async function processSellerTimeoutJob({ orderId }) {
@@ -722,30 +611,13 @@ export async function processDeliveryTimeoutJob({ orderId, attempt }) {
   const currentAttempt = meta.attempt || attempt || 1;
   const maxAttempts = DELIVERY_SEARCH_MAX_ATTEMPTS();
 
-  // After the normal attempts the order stays open: same radius, longer
-  // rounds, admins alerted so they can assign a rider. It is cancelled only
-  // NO_RIDER_CANCEL_MS after the store accepted it. Advance orders are never
-  // cancelled for want of a rider: the customer has waited days.
-  const scheduled = order.deliveryMethod === "SCHEDULED";
-  const cancelAt =
-    new Date(order.sellerAcceptedAt || order.createdAt).getTime() + NO_RIDER_CANCEL_MS();
-  const keepSearching =
-    currentAttempt >= maxAttempts && (scheduled || now.getTime() < cancelAt);
-  if (currentAttempt >= maxAttempts && order.deliveryBoy) return;
-
-  if (currentAttempt < maxAttempts || keepSearching) {
-    const radius = meta.radiusMeters || INITIAL_DELIVERY_RADIUS_M();
-    const nextRadius = keepSearching
-      ? radius
-      : Math.round(radius * DELIVERY_RADIUS_MULTIPLIER());
-    const deliveryMs = keepSearching
-      ? parseInt(process.env.SCHEDULED_RIDER_RETRY_MINUTES || "3", 10) * 60 * 1000
-      : DEFAULT_DELIVERY_TIMEOUT_MS();
-    const roundEnd = now.getTime() + deliveryMs;
-    // The last round of an instant order ends at its cancel time.
-    const nextExpiry = new Date(
-      keepSearching && !scheduled ? Math.min(roundEnd, cancelAt) : roundEnd,
+  if (currentAttempt < maxAttempts) {
+    const nextRadius = Math.round(
+      (meta.radiusMeters || INITIAL_DELIVERY_RADIUS_M()) *
+        DELIVERY_RADIUS_MULTIPLIER(),
     );
+    const deliveryMs = DEFAULT_DELIVERY_TIMEOUT_MS();
+    const nextExpiry = new Date(now.getTime() + deliveryMs);
 
     await Order.findOneAndUpdate(
       {
@@ -761,28 +633,21 @@ export async function processDeliveryTimeoutJob({ orderId, attempt }) {
             attempt: currentAttempt + 1,
             lastBroadcastAt: now,
           },
-          // A missed popup counts as a skip; offer the order to everyone again.
-          ...(keepSearching ? { skippedBy: [] } : {}),
         },
       },
     );
 
     await scheduleDeliveryTimeoutJob(orderId, currentAttempt + 1);
-    if (keepSearching) await alertAdminsNoRider(order);
 
     const orderRich = await Order.findOne({ orderId })
       .populate("seller", "shopName address name location serviceRadius")
       .lean();
-    // A rider may have taken it meanwhile; then there is nothing to offer.
-    if (orderRich?.workflowStatus === WORKFLOW_STATUS.DELIVERY_SEARCH) {
+    if (orderRich) {
       await emitDeliveryBroadcastForSeller(
         orderRich.seller,
         deliveryBroadcastPayloadFromOrder(orderRich, {
           retryAttempt: currentAttempt + 1,
-          // Tells the rider app to show the popup again.
-          ...(keepSearching ? { reoffer: true } : {}),
         }),
-        { skipPushFor: orderRich.skippedBy || [] },
       );
     }
     return;

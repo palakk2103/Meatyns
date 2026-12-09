@@ -1,6 +1,6 @@
 import CityDeliveryConfig, { CITY_DELIVERY_MODES } from "../../models/cityDeliveryConfig.js";
 import Seller from "../../models/seller.js";
-import { cityDisplayName, listStoreCities, normalizeCity } from "../categoryCityService.js";
+import { listStoreCities, normalizeCity } from "../categoryCityService.js";
 import { DEFAULT_PROVIDER, getProvider, listProviders } from "./providers.js";
 
 /**
@@ -21,7 +21,7 @@ function shape(cityKey, label, row, storeCount) {
   const mode = row?.mode || CITY_DELIVERY_MODES.OWN;
   return {
     city: cityKey,
-    label: cityDisplayName(row?.cityLabel || label || cityKey),
+    label: row?.cityLabel || label || cityKey,
     storeCount,
     mode,
     provider: mode === CITY_DELIVERY_MODES.THIRD_PARTY ? row?.provider || DEFAULT_PROVIDER : null,

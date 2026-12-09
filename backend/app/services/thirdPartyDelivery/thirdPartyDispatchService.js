@@ -23,7 +23,7 @@ import {
  *
  * Life of a third-party order:
  *   seller accepts -> DELIVERY_SEARCH (no rider broadcast)
- *     -> seller marks Packed -> dispatchThirdPartyOrder(): Delhivery Create Order
+ *     -> dispatchThirdPartyOrder(): Delhivery Create Order
  *     -> webhooks / polling: agent_assigned -> at_pickup -> out_for_delivery
  *        -> at_delivery -> order_delivered (settlement runs as usual)
  *   any cancellation on our side -> Delhivery Cancel Order
@@ -243,10 +243,7 @@ export async function dispatchThirdPartyOrder(orderId, { source = "accept", manu
     "deliveryFulfillment.status": { $in: claimableStatuses },
     workflowStatus: WORKFLOW_STATUS.DELIVERY_SEARCH,
   };
-  if (!manual) {
-    claimFilter["deliveryFulfillment.needsManualCheck"] = { $ne: true };
-    claimFilter.status = "packed";
-  }
+  if (!manual) claimFilter["deliveryFulfillment.needsManualCheck"] = { $ne: true };
 
   const now = new Date();
   const claimed = await Order.findOneAndUpdate(
@@ -258,7 +255,6 @@ export async function dispatchThirdPartyOrder(orderId, { source = "accept", manu
         "deliveryFulfillment.provider": "delhivery",
         "deliveryFulfillment.environment": getDelhiveryEnvironment(),
         "deliveryFulfillment.nextRetryAt": null,
-        "deliveryFulfillment.cancelSentAt": null,
       },
       $inc: { "deliveryFulfillment.attempts": 1 },
       $push: pushEvent(event(source, { status: TP_STATUS.CREATING, note: manual ? "manual retry" : undefined })),
@@ -629,27 +625,8 @@ export async function cancelThirdPartyForOrder(orderOrId, { reason = "service is
       return { cancelled: true, reason: "NOT_SENT" };
     }
 
-    // Claim the cancel so two callers don't send it to the provider twice.
-    // A claim older than a minute is treated as dead and may be taken again.
-    const sentAt = new Date();
-    const claim = await Order.updateOne(
-      {
-        _id: order._id,
-        $or: [
-          { "deliveryFulfillment.cancelSentAt": null },
-          { "deliveryFulfillment.cancelSentAt": { $lte: new Date(sentAt.getTime() - 60 * 1000) } },
-        ],
-      },
-      { $set: { "deliveryFulfillment.cancelRequestedAt": sentAt, "deliveryFulfillment.cancelSentAt": sentAt } },
-    );
-    if (!claim.modifiedCount) return { cancelled: false, reason: "ALREADY_REQUESTED" };
-    try {
-      await cancelDelhiveryOrder(df.providerOrderId, reason);
-    } catch (err) {
-      // Release the claim so the next attempt can retry at once.
-      await Order.updateOne({ _id: order._id }, { $set: { "deliveryFulfillment.cancelSentAt": null } });
-      throw err;
-    }
+    await Order.updateOne({ _id: order._id }, { $set: { "deliveryFulfillment.cancelRequestedAt": new Date() } });
+    await cancelDelhiveryOrder(df.providerOrderId, reason);
     await Order.updateOne(
       { _id: order._id },
       {
@@ -705,11 +682,10 @@ export async function runThirdPartyDeliverySweep() {
   );
   summary.staleLocks = stale.modifiedCount || 0;
 
-  // 2. Packed orders waiting to be sent: never sent (dispatch lost) or due for retry.
+  // 2. Orders waiting to be sent: never sent (accept-time dispatch lost) or due for retry.
   const due = await Order.find({
     "deliveryFulfillment.mode": "THIRD_PARTY",
     workflowStatus: WORKFLOW_STATUS.DELIVERY_SEARCH,
-    status: "packed",
     "deliveryFulfillment.providerOrderId": null,
     "deliveryFulfillment.needsManualCheck": { $ne: true },
     $or: [

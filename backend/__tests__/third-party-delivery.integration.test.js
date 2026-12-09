@@ -26,8 +26,6 @@ jest.setTimeout(60000);
 const fake = {
   calls: [],
   createMode: "ok", // ok | fail422 | fail500 | hang
-  quoteMode: "ok", // ok | unserviceable | down
-  fare: 61.4,
   nextId: 1000,
   track: new Map(), // providerOrderId -> data
 };
@@ -60,11 +58,6 @@ function startFake() {
           const id = `CRN${fake.nextId++}`;
           fake.track.set(id, { orderId: id, status: "created", fulfilmentStatus: "searching_for_agent", clientReferenceOrderId: json.clientReferenceOrderId, trackingUrl: `https://v3.delhivery.com/local?order_id=${id}`, fareDetails: { estimatedFareDetails: { currency: "INR", amount: 59 } } });
           return send(202, { data: { success: true, order_id: id, message: "Order created successfully" }, success: true });
-        }
-        if (req.url === "/local/api/proxy/v1/shipper/pricing/quote") {
-          if (fake.quoteMode === "unserviceable") return send(424, { success: false, error: { code: 424, message: "Serviceability Error: Origin is not serviceable" } });
-          if (fake.quoteMode === "down") return send(500, { success: false, error: { code: 500, message: "boom" } });
-          return send(200, { success: true, data: { service_type: "local", vehicles: [{ type: "3-wheeler", fare: { currency: "INR", amount: 200 } }, { type: "2-wheeler", fare: { currency: "INR", amount: fake.fare } }] } });
         }
         if (req.url === "/local/api/proxy/v1/shipper/orders/cancel") {
           return send(202, { data: { orderId: json.orderId, cancellationReason: json.cancellationReason }, success: true });
@@ -123,21 +116,9 @@ async function placeOrder(seller, extra = {}) {
   return o;
 }
 
-async function callUpdateStatus(orderId, body, user) {
-  const { updateOrderStatus } = await import("../app/controller/orderController.js");
-  let out;
-  const res = { status(c) { this.code = c; return this; }, json(b) { out = { code: this.code, body: b }; return this; } };
-  await updateOrderStatus({ params: { orderId }, body, user, headers: {} }, res);
-  return out;
-}
-
-const markPacked = (seller, orderId) =>
-  callUpdateStatus(orderId, { status: "packed" }, { id: String(seller._id), role: "seller" });
-
 async function acceptedThirdPartyOrder() {
   const o = await placeOrder(puneSeller);
   await wf.sellerAcceptAtomic(puneSeller._id, o.orderId);
-  await markPacked(puneSeller, o.orderId);
   return waitFor(async () => {
     const d = await Order.findById(o._id).lean();
     return d.deliveryFulfillment?.providerOrderId ? d : null;
@@ -259,19 +240,13 @@ run("third-party delivery (Delhivery) — integration", () => {
     expect(kol.deliveryFulfillment.mode).toBe("OWN");
   });
 
-  test("Pune (THIRD_PARTY) accept + packed -> sent to Delhivery once, never broadcast to riders", async () => {
+  test("Pune (THIRD_PARTY) accept -> sent to Delhivery once, never broadcast to riders", async () => {
     const before = creates().length;
     const o = await placeOrder(puneSeller);
     const accepted = await wf.sellerAcceptAtomic(puneSeller._id, o.orderId);
     expect(accepted.workflowStatus).toBe("DELIVERY_SEARCH");
     expect(accepted.deliverySearchExpiresAt).toBeFalsy();
 
-    // accepting alone calls nobody; neither does the sweep
-    await Order.updateOne({ _id: o._id }, { $set: { sellerAcceptedAt: new Date(Date.now() - 60000) } });
-    await tp.runThirdPartyDeliverySweep();
-    expect(creates().length).toBe(before);
-
-    expect((await markPacked(puneSeller, o.orderId)).code).toBe(200);
     const done = await waitFor(async () => {
       const d = await Order.findById(o._id).lean();
       return d.deliveryFulfillment.providerOrderId ? d : null;
@@ -337,7 +312,7 @@ run("third-party delivery (Delhivery) — integration", () => {
   test("concurrent dispatch calls create only one Delhivery order", async () => {
     const o = await placeOrder(puneSeller);
     // accept without the background dispatch winning first: move state directly
-    await Order.updateOne({ _id: o._id }, { $set: { workflowStatus: "DELIVERY_SEARCH", status: "packed", sellerAcceptedAt: new Date() } });
+    await Order.updateOne({ _id: o._id }, { $set: { workflowStatus: "DELIVERY_SEARCH", sellerAcceptedAt: new Date() } });
     const before = creates().length;
     const results = await Promise.all(Array.from({ length: 6 }, () => tp.dispatchThirdPartyOrder(o.orderId)));
     expect(results.filter((r) => r.dispatched).length).toBe(1);
@@ -357,7 +332,6 @@ run("third-party delivery (Delhivery) — integration", () => {
     expect(await DeliveryAssignment.countDocuments({ orderId: later.orderId })).toBe(1);
 
     await wf.sellerAcceptAtomic(puneSeller._id, earlier.orderId); // placed while THIRD_PARTY
-    await markPacked(puneSeller, earlier.orderId);
     await waitFor(async () => (await Order.findById(earlier._id).lean()).deliveryFulfillment.providerOrderId);
     expect(creates().length).toBe(before + 1);
 
@@ -368,7 +342,6 @@ run("third-party delivery (Delhivery) — integration", () => {
     const o = await placeOrder(puneSeller);
     await Order.collection.updateOne({ _id: o._id }, { $unset: { deliveryFulfillment: "" } });
     await wf.sellerAcceptAtomic(puneSeller._id, o.orderId);
-    await markPacked(puneSeller, o.orderId);
     const d = await waitFor(async () => {
       const x = await Order.findById(o._id).lean();
       return x.deliveryFulfillment?.providerOrderId ? x : null;
@@ -481,7 +454,7 @@ run("third-party delivery (Delhivery) — integration", () => {
   async function failedOrder(mode) {
     fake.createMode = mode;
     const o = await placeOrder(puneSeller);
-    await Order.updateOne({ _id: o._id }, { $set: { workflowStatus: "DELIVERY_SEARCH", status: "packed", sellerAcceptedAt: new Date() } });
+    await Order.updateOne({ _id: o._id }, { $set: { workflowStatus: "DELIVERY_SEARCH", sellerAcceptedAt: new Date() } });
     const r = await tp.dispatchThirdPartyOrder(o.orderId);
     fake.createMode = "ok";
     return { o, r, d: await Order.findById(o._id).lean() };
@@ -542,6 +515,14 @@ run("third-party delivery (Delhivery) — integration", () => {
 
   /* ---- admin cancel from the generic status screen ---- */
 
+  const callUpdateStatus = async (orderId, body, user) => {
+    const { updateOrderStatus } = await import("../app/controller/orderController.js");
+    let out;
+    const res = { status(c) { this.code = c; return this; }, json(b) { out = { code: this.code, body: b }; return this; } };
+    await updateOrderStatus({ params: { orderId }, body, user, headers: {} }, res);
+    return out;
+  };
+
   test("admin cancel of an OWN order in rider search -> workflow CANCELLED, riders can't take it", async () => {
     const o = await placeOrder(kolhapurSeller);
     await wf.sellerAcceptAtomic(kolhapurSeller._id, o.orderId);
@@ -583,203 +564,6 @@ run("third-party delivery (Delhivery) — integration", () => {
     expect(asCustomer.payload.deliveryFulfillment.dropOtp).toMatch(/^\d{4}$/);
     const asSeller = await query.getOrderWithAccess(o.orderId, String(puneSeller._id), "seller");
     expect(asSeller.payload.deliveryFulfillment.dropOtp).toBeUndefined();
-  });
-});
-
-/* ---------------- delivery fee + advance orders ---------------- */
-run("third-party fee and advance orders — integration", () => {
-  const drop = { lat: 18.53, lng: 73.86 };
-  let slots, quotes, scheduled;
-
-  const inIst = (ms) => {
-    const iso = new Date(Date.now() + ms + 5.5 * 3600 * 1000).toISOString();
-    return { scheduledDate: iso.slice(0, 10), scheduledStartTime: iso.slice(11, 16) };
-  };
-  const advance = (seller, ms, extra = {}) =>
-    placeOrder(seller, { deliveryMethod: "SCHEDULED", timeSlot: "slot", ...inIst(ms), ...extra });
-  const quoteCalls = () => fake.calls.filter((c) => c.url.endsWith("/pricing/quote")).length;
-
-  beforeAll(async () => {
-    const port = await startFake();
-    process.env.DELHIVERY_BASE_URL = `http://127.0.0.1:${port}`;
-    await mongoose.connect(URI);
-    slots = await import("../app/services/deliverySlotService.js");
-    quotes = await import("../app/services/thirdPartyDelivery/thirdPartyQuoteService.js");
-    scheduled = await import("../app/services/scheduledOrderService.js");
-  });
-
-  afterAll(async () => {
-    await mongoose.disconnect();
-    await new Promise((r) => fakeServer.close(r));
-  });
-
-  beforeEach(() => {
-    fake.quoteMode = "ok";
-    quotes.resetThirdPartyQuoteCache();
-  });
-
-  test("third-party city: partner's quote is the fee, Express is hidden", async () => {
-    const r = await slots.getDeliveryOptionsAndSlots({ sellerId: puneSeller._id, customerLocation: drop });
-    expect(r.deliveryOptions.NORMAL.deliveryFee).toBe(62); // 61.4 rounded up
-    expect(r.deliveryOptions.SCHEDULED.deliveryFee).toBe(62);
-    expect(r.deliveryOptions.EXPRESS).toMatchObject({ hidden: true, available: false });
-    expect(await slots.isExpressBlockedForSellers([puneSeller._id])).toBe(true);
-  });
-
-  test("checkout bill charges the quote, even with a free-delivery coupon", async () => {
-    const Product = (await import("../app/models/product.js")).default;
-    const Coupon = (await import("../app/models/coupon.js")).default;
-    const { buildCheckoutPricingSnapshot } = await import("../app/services/checkoutPricingService.js");
-    const id = () => new mongoose.Types.ObjectId();
-    const product = await Product.create({ name: "Curry Cut", slug: "curry-cut-tp", price: 250, stock: 50, headerId: id(), categoryId: id(), subcategoryId: id(), sellerId: puneSeller._id, status: "active" });
-    await Coupon.create({ code: "FREEDEL", title: "Free delivery", couponType: "free_delivery", discountType: "free_delivery", discountValue: 0, isActive: true, validFrom: new Date(Date.now() - 86400000), validTill: new Date(Date.now() + 86400000) });
-
-    const snap = await buildCheckoutPricingSnapshot({
-      orderItems: [{ product: product._id, quantity: 1 }],
-      address: { location: drop },
-      couponCode: "FREEDEL",
-      tipAmount: 20,
-    });
-    const bill = snap.aggregateBreakdown;
-    expect(bill.deliveryFeeCharged).toBe(62);
-    expect(bill.isFreeDeliveryApplied).toBe(false);
-    expect(bill.grandTotal).toBe(Number((250 + 62 + bill.handlingFeeCharged).toFixed(2)));
-    expect(bill.riderPayoutTotal).toBe(0);
-    expect(bill.tipTotal).toBe(0);
-    expect(bill.thirdPartyDelivery).toBe(true);
-  });
-
-  test("own-delivery city: no quote call, fee and Express untouched", async () => {
-    const before = quoteCalls();
-    const r = await slots.getDeliveryOptionsAndSlots({ sellerId: kolhapurSeller._id, customerLocation: drop });
-    expect(quoteCalls()).toBe(before);
-    expect(r.deliveryOptions.EXPRESS.hidden).toBe(false);
-    expect(await slots.isExpressBlockedForSellers([kolhapurSeller._id])).toBe(false);
-  });
-
-  test("quote is cached; unserviceable refuses; API down keeps own fee", async () => {
-    const args = { sellerId: puneSeller._id, location: drop };
-    const before = quoteCalls();
-    await quotes.getThirdPartyDeliveryFee(args);
-    await quotes.getThirdPartyDeliveryFee(args);
-    expect(quoteCalls()).toBe(before + 1);
-
-    quotes.resetThirdPartyQuoteCache();
-    fake.quoteMode = "unserviceable";
-    await expect(quotes.getThirdPartyDeliveryFee(args)).rejects.toMatchObject({ code: "LOCATION_NOT_SERVICEABLE" });
-    const r = await slots.getDeliveryOptionsAndSlots({ sellerId: puneSeller._id, customerLocation: drop });
-    expect(r.isServiceable).toBe(false);
-
-    fake.quoteMode = "down";
-    await expect(quotes.getThirdPartyDeliveryFee(args)).resolves.toEqual({ fee: null, providerFare: null });
-  });
-
-  test.each([
-    ["own", () => kolhapurSeller],
-    ["third-party", () => puneSeller],
-  ])("advance order (%s): held after booking, released by the reminder accept", async (kind, pick) => {
-    const seller = pick();
-    const o = await advance(seller, 4 * 86400000);
-    const sentBefore = creates().length;
-
-    const held = await wf.sellerAcceptAtomic(seller._id, o.orderId);
-    expect(held.workflowStatus).toBe("SELLER_ACCEPTED");
-    expect(await DeliveryAssignment.countDocuments({ orderId: o.orderId })).toBe(0);
-    const list = await query.fetchAvailableOrdersForDelivery({ userId: rider._id, requestedLimit: 100 });
-    expect(list.orders.map((x) => x.orderId)).not.toContain(o.orderId);
-    await expect(wf.sellerAcceptAtomic(seller._id, o.orderId)).rejects.toMatchObject({ statusCode: 409 });
-    expect((await markPacked(seller, o.orderId)).code).toBe(409);
-    await scheduled.sendDueScheduledReminders();
-    expect((await Order.findById(o._id).lean()).scheduledReminderSentAt).toBeFalsy();
-    expect((await scheduled.listDueScheduledOrders(seller._id)).map((x) => x.orderId)).not.toContain(o.orderId);
-
-    // the slot is now 50 minutes away
-    await Order.updateOne({ _id: o._id }, { $set: inIst(50 * 60000) });
-    expect(await scheduled.sendDueScheduledReminders()).toBe(1);
-    expect(await scheduled.sendDueScheduledReminders()).toBe(0);
-    expect((await scheduled.listDueScheduledOrders(seller._id)).map((x) => x.orderId)).toContain(o.orderId);
-
-    // admin is told only inside the last 30 minutes, once
-    expect(await scheduled.sendUnconfirmedAdminAlerts()).toBe(0);
-    await Order.updateOne({ _id: o._id }, { $set: inIst(20 * 60000) });
-    expect(await scheduled.sendUnconfirmedAdminAlerts()).toBe(1);
-    expect(await scheduled.sendUnconfirmedAdminAlerts()).toBe(0);
-    expect((await scheduled.listUnconfirmedScheduledOrders()).map((x) => x.orderId)).toContain(o.orderId);
-
-    const released = await wf.sellerAcceptAtomic(seller._id, o.orderId);
-    expect(released.workflowStatus).toBe("DELIVERY_SEARCH");
-    expect(creates().length).toBe(sentBefore);
-    expect((await scheduled.listUnconfirmedScheduledOrders()).map((x) => x.orderId)).not.toContain(o.orderId);
-    if (kind === "own") {
-      expect(await DeliveryAssignment.countDocuments({ orderId: o.orderId, status: "broadcasting" })).toBe(1);
-    } else {
-      expect((await markPacked(seller, o.orderId)).code).toBe(200);
-      await waitFor(async () => (await Order.findById(o._id).lean()).deliveryFulfillment.providerOrderId);
-      expect(creates().length).toBe(sentBefore + 1);
-    }
-  });
-
-  test("no rider: advance order keeps searching and alerts admin; normal order too, until 15 minutes", async () => {
-    const exhaust = async (o) => {
-      await wf.sellerAcceptAtomic(kolhapurSeller._id, o.orderId);
-      await Order.updateOne({ _id: o._id }, { $set: { deliverySearchExpiresAt: new Date(Date.now() - 1000), "deliverySearchMeta.attempt": 3 }, $addToSet: { skippedBy: rider._id } });
-      await wf.processDeliveryTimeoutJob({ orderId: o.orderId, attempt: 3 });
-      return Order.findById(o._id).lean();
-    };
-    const adv = await exhaust(await advance(kolhapurSeller, 40 * 60000));
-    expect(adv.workflowStatus).toBe("DELIVERY_SEARCH");
-    expect(adv.scheduledRiderAlertAt).toBeTruthy();
-    // a rider who missed the first popup is offered the order again
-    expect(adv.skippedBy).toHaveLength(0);
-    expect(adv.deliverySearchExpiresAt.getTime()).toBeGreaterThan(Date.now() + 2 * 60000);
-    const flagged = await scheduled.listUnconfirmedScheduledOrders();
-    expect(flagged.find((x) => x.orderId === adv.orderId)?.problem).toBe("NO_RIDER");
-
-    // a rider can still take it, which clears the admin list
-    await wf.deliveryAcceptAtomic(rider._id, adv.orderId);
-    expect((await scheduled.listUnconfirmedScheduledOrders()).map((x) => x.orderId)).not.toContain(adv.orderId);
-
-    // normal order: stays open with an admin alert until 15 minutes are up
-    const open = await exhaust(await placeOrder(kolhapurSeller));
-    expect(open.workflowStatus).toBe("DELIVERY_SEARCH");
-    expect(open.scheduledRiderAlertAt).toBeTruthy();
-    expect(open.skippedBy).toHaveLength(0);
-    expect((await scheduled.listUnconfirmedScheduledOrders()).find((x) => x.orderId === open.orderId)?.problem).toBe("NO_RIDER");
-
-    const expireRound = (acceptedMinutesAgo) =>
-      Order.updateOne({ _id: open._id }, { $set: { deliverySearchExpiresAt: new Date(Date.now() - 1000), sellerAcceptedAt: new Date(Date.now() - acceptedMinutesAgo * 60000) } });
-
-    // the last round is cut short so it ends at the 15 minute mark
-    await expireRound(14);
-    await wf.processDeliveryTimeoutJob({ orderId: open.orderId });
-    expect((await Order.findById(open._id).lean()).deliverySearchExpiresAt.getTime()).toBeLessThanOrEqual(Date.now() + 61000);
-
-    await expireRound(16);
-    await wf.processDeliveryTimeoutJob({ orderId: open.orderId });
-    expect((await Order.findById(open._id).lean()).workflowStatus).toBe("CANCELLED");
-    await expect(wf.adminAssignRiderAtomic(open.orderId, rider._id)).rejects.toMatchObject({ statusCode: 409 });
-  });
-
-  test("admin assigns a waiting order, even after the rider skipped it", async () => {
-    const o = await placeOrder(kolhapurSeller);
-    await wf.sellerAcceptAtomic(kolhapurSeller._id, o.orderId);
-    await Order.updateOne({ _id: o._id }, { $addToSet: { skippedBy: rider._id }, $set: { deliverySearchExpiresAt: new Date(Date.now() - 1000) } });
-
-    const { listAssignableRiders } = await import("../app/services/deliveryNearbyService.js");
-    expect((await listAssignableRiders(kolhapurSeller._id))[0]).toMatchObject({ name: "Rider", isOnline: true, distanceKm: 0 });
-
-    await expect(wf.adminAssignRiderAtomic(o.orderId, new mongoose.Types.ObjectId())).rejects.toMatchObject({ statusCode: 400 });
-    await wf.adminAssignRiderAtomic(o.orderId, rider._id);
-    const done = await Order.findById(o._id).lean();
-    expect(done).toMatchObject({ workflowStatus: "DELIVERY_ASSIGNED", deliveryRiderStep: 1 });
-    expect(String(done.deliveryBoy)).toBe(String(rider._id));
-    expect(await DeliveryAssignment.countDocuments({ orderId: o.orderId, status: "assigned" })).toBe(1);
-    await expect(wf.adminAssignRiderAtomic(o.orderId, rider._id)).rejects.toMatchObject({ statusCode: 409 });
-  });
-
-  test("advance order inside the last hour goes straight to the normal flow", async () => {
-    const o = await advance(kolhapurSeller, 40 * 60000);
-    expect((await wf.sellerAcceptAtomic(kolhapurSeller._id, o.orderId)).workflowStatus).toBe("DELIVERY_SEARCH");
   });
 });
 

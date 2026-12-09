@@ -26,8 +26,7 @@ import walletRoute from "./walletRoutes.js";
 import flashDealRoute from "./flashDealRoutes.js";
 import metaRoute from "./metaRoutes.js";
 import posIntegrationRoute from "./posIntegrationRoutes.js";
-// [DISABLED - subscriptions] To restore: uncomment this import and the /subscriptions mount below.
-// import subscriptionRoute from "./subscriptionRoutes.js";
+import subscriptionRoute from "./subscriptionRoutes.js";
 import referralRoute from "./referralRoutes.js";
 import recipeRoute from "./recipeRoutes.js";
 import comboRoute from "./comboRoutes.js";
@@ -48,10 +47,6 @@ import {
   deliveryConfigSellerRouter,
   delhiveryWebhookRouter,
 } from "./deliveryConfigRoutes.js";
-import {
-  paymentConfigAdminRouter,
-  paymentConfigSellerRouter,
-} from "./paymentConfigRoutes.js";
 import { salesReportAdminRouter, salesReportSellerRouter } from "./salesReportRoutes.js";
 import {
   codCashRiderRouter,
@@ -86,8 +81,6 @@ const setupRoutes = (app) => {
     router.use("/admin/city-pricing", cityPricingAdminRouter);
     router.use("/admin/delivery-config", deliveryConfigAdminRouter);
     router.use("/seller/delivery-config", deliveryConfigSellerRouter);
-    router.use("/admin/payment-config", paymentConfigAdminRouter);
-    router.use("/seller/payment-config", paymentConfigSellerRouter);
     router.use("/webhooks/delhivery", delhiveryWebhookRouter);
     router.use("/admin/sales-report", salesReportAdminRouter);
     router.use("/seller/sales-report", salesReportSellerRouter);
@@ -126,8 +119,7 @@ const setupRoutes = (app) => {
     router.use("/meta", metaRoute);
     router.use("/v1/integrations/pos", posIntegrationRoute);
     router.use("/integrations/pos", posIntegrationRoute);
-    // [DISABLED - subscriptions]
-    // router.use("/subscriptions", subscriptionRoute);
+    router.use("/subscriptions", subscriptionRoute);
     router.use("/referrals", referralRoute);
     router.use("/recipes", recipeRoute);
     router.use("/combos", comboRoute);

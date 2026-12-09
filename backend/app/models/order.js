@@ -474,21 +474,6 @@ const orderSchema = new mongoose.Schema(
       default: null,
       index: true,
     },
-    // When the "slot starts in 1 hour" reminder went to the seller.
-    scheduledReminderSentAt: {
-      type: Date,
-      default: null,
-    },
-    // When admins were told the store has not started this advance order.
-    scheduledAdminAlertAt: {
-      type: Date,
-      default: null,
-    },
-    // When admins were told no rider has taken this advance order.
-    scheduledRiderAlertAt: {
-      type: Date,
-      default: null,
-    },
     deliveryBoy: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "Delivery",
@@ -548,8 +533,6 @@ const orderSchema = new mongoose.Schema(
       createdAt: { type: Date, default: null },
       lastSyncedAt: { type: Date, default: null },
       cancelRequestedAt: { type: Date, default: null },
-      // Claim held while the provider cancel call is made.
-      cancelSentAt: { type: Date, default: null },
       events: [
         {
           _id: false,
