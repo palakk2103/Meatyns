@@ -3,7 +3,7 @@ import { Truck, ExternalLink, RefreshCw, RotateCcw, Phone, AlertTriangle } from 
 import { cn } from "@/lib/utils";
 
 const STATUS_TEXT = {
-  NOT_SENT: "Waiting for store to accept",
+  NOT_SENT: "Waiting for store to mark Packed",
   CREATING: "Sending to partner…",
   CREATED: "Partner is finding a rider",
   ASSIGNED: "Partner rider assigned",

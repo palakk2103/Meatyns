@@ -32,7 +32,7 @@ const CityDeliveryMethodCard = ({ city, providers = [], onSave }) => {
     const leavingThirdParty = city.mode === "THIRD_PARTY" && mode === "OWN";
     const msg =
       mode === "THIRD_PARTY"
-        ? `All NEW orders from ${city.label} will be delivered by ${p?.label || provider}. Our delivery partners will not get them. Continue?`
+        ? `All NEW orders from ${city.label} will be delivered by ${p?.label || provider}. Our delivery partners will not get them. Cash on Delivery will be turned off for customers in this city (online payment only). Continue?`
         : `All NEW orders from ${city.label} will go to our own delivery partners${leavingThirdParty ? " (orders already sent to the partner company stay with them)" : ""}. Continue?`;
     if (!window.confirm(msg)) return;
     setSaving(true);
@@ -86,7 +86,7 @@ const CityDeliveryMethodCard = ({ city, providers = [], onSave }) => {
           value="THIRD_PARTY"
           icon={Truck}
           title="Third-party delivery"
-          text="Orders are sent to the partner company automatically after the store accepts."
+          text="Orders are sent to the partner company automatically once the store marks them Packed. Customers can pay only online (no Cash on Delivery)."
           disabled={!providerReady && city.mode !== "THIRD_PARTY"}
         />
       </div>

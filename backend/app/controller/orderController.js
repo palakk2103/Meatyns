@@ -20,8 +20,12 @@ import {
   customerCancelV2,
   startReturnPickupBroadcast,
   removeReturnPickupTimeoutJob,
+  adminAssignRiderAtomic,
 } from "../services/orderWorkflowService.js";
+import { listAssignableRiders } from "../services/deliveryNearbyService.js";
+import { requireCanonicalOrderId } from "../utils/orderLookup.js";
 import { applyDeliveredSettlement } from "../services/orderSettlement.js";
+import { listDueScheduledOrders, listUnconfirmedScheduledOrders } from "../services/scheduledOrderService.js";
 import {
   freezeFinancialSnapshot,
   reverseOrderFinanceOnCancellation,
@@ -530,6 +534,22 @@ export const updateOrderStatus = async (req, res) => {
     }
     // -----------------------------
 
+    if (status === "packed" && oldStatus !== "packed") {
+      if (order.workflowStatus === WORKFLOW_STATUS.SELLER_ACCEPTED) {
+        return handleResponse(
+          res,
+          409,
+          "This advance order has not been started yet. Accept its reminder (1 hour before the slot) first.",
+        );
+      }
+      if (
+        order.deliveryFulfillment?.mode === "THIRD_PARTY" &&
+        order.workflowStatus === WORKFLOW_STATUS.SELLER_PENDING
+      ) {
+        return handleResponse(res, 409, "Accept the order before marking it packed.");
+      }
+    }
+
     if (status) {
       order.status = status;
       order.orderStatus = status;
@@ -687,6 +707,19 @@ export const updateOrderStatus = async (req, res) => {
         customerId: order.customer,
         userId: order.customer,
         sellerId: order.seller,
+      });
+    }
+
+    // Third-party city: the partner's rider is called when the order is packed.
+    // Runs in the background; failures are stored and retried by the sweep.
+    if (status === "packed" && order.deliveryFulfillment?.mode === "THIRD_PARTY") {
+      const { dispatchThirdPartyOrder } = await import(
+        "../services/thirdPartyDelivery/thirdPartyDispatchService.js"
+      );
+      setImmediate(() => {
+        dispatchThirdPartyOrder(canonicalOrderId, { source: "packed" }).catch((e) =>
+          logger.error("Third-party dispatch after packing failed", { orderId: canonicalOrderId, error: e.message }),
+        );
       });
     }
 
@@ -1367,6 +1400,48 @@ export const updateReturnStatus = async (req, res) => {
 /* ===============================
    GET SELLER ORDERS
 ================================ */
+/* Advance orders whose "1 hour before the slot" reminder is due. */
+export const getDueScheduledOrders = async (req, res) => {
+  try {
+    const items = await listDueScheduledOrders(req.user.id);
+    return handleResponse(res, 200, "Due advance orders", { items });
+  } catch (error) {
+    return handleResponse(res, error.statusCode || 500, error.message);
+  }
+};
+
+/* Admin: advance orders the store has not started, close to their slot. */
+export const getUnconfirmedScheduledOrders = async (req, res) => {
+  try {
+    const items = await listUnconfirmedScheduledOrders();
+    return handleResponse(res, 200, "Advance orders not started", { items });
+  } catch (error) {
+    return handleResponse(res, error.statusCode || 500, error.message);
+  }
+};
+
+/* Admin: riders to choose from for an order still without one. */
+export const getAssignableRiders = async (req, res) => {
+  try {
+    const orderId = await requireCanonicalOrderId(req.params.orderId);
+    const order = await Order.findOne({ orderId }).select("seller").lean();
+    if (!order) return handleResponse(res, 404, "Order not found");
+    const items = await listAssignableRiders(order.seller);
+    return handleResponse(res, 200, "Delivery partners", { items });
+  } catch (error) {
+    return handleResponse(res, error.statusCode || 500, error.message);
+  }
+};
+
+export const assignRider = async (req, res) => {
+  try {
+    await adminAssignRiderAtomic(req.params.orderId, req.body?.deliveryBoyId);
+    return handleResponse(res, 200, "Delivery partner assigned");
+  } catch (error) {
+    return handleResponse(res, error.statusCode || 500, error.message);
+  }
+};
+
 export const getSellerOrders = async (req, res) => {
   try {
     const { id: userId, role } = req.user;

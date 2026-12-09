@@ -62,7 +62,7 @@ const CityDeliveryMethod = () => {
           <h1 className="text-2xl font-black text-slate-900">City Delivery Method</h1>
           <p className="text-sm text-slate-500 mt-1 max-w-2xl">
             Pick who delivers each city's orders. With third-party delivery on, every new order of that city is sent
-            to the partner as soon as the store accepts it, and our delivery partners don't see it. Orders placed
+            to the partner when the store marks it Packed, and our delivery partners don't see it. Orders placed
             before a change keep their old method.
           </p>
         </div>
