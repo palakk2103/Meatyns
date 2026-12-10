@@ -37,6 +37,22 @@ const Profile = () => {
   const [faqs, setFaqs] = useState([]);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [trips, setTrips] = useState(null);
+
+  useEffect(() => {
+    deliveryApi
+      .getStats()
+      .then((res) => setTrips(res.data?.result?.deliveries ?? 0))
+      .catch((error) => console.error("Error fetching stats:", error));
+  }, []);
+
+  const joined = user?.createdAt
+    ? new Date(user.createdAt).toLocaleDateString("en-IN", {
+        day: "numeric",
+        month: "short",
+        year: "numeric",
+      })
+    : "—";
 
   const handleDeleteAccount = async () => {
     try {
@@ -86,7 +102,9 @@ const Profile = () => {
     {
       icon: CreditCard,
       label: "Bank Account",
-      sub: "HDFC Bank **** 8921",
+      sub: user?.accountNumber
+        ? `A/C **** ${user.accountNumber.slice(-4)}`
+        : "Not added yet",
       color: "text-brand-600 bg-brand-50",
       path: "/delivery/profile/bank-account",
     },
@@ -100,14 +118,14 @@ const Profile = () => {
     {
       icon: FileText,
       label: "Documents",
-      sub: "Aadhar, PAN, DL (Verified)",
+      sub: "Aadhar, PAN, Driving License",
       color: "text-purple-600 bg-purple-50",
       path: "/delivery/profile/documents",
     },
     {
       icon: Shield,
       label: "Safety & Privacy",
-      sub: "Emergency contacts, App permissions",
+      sub: "Emergency contacts, Privacy",
       color: "text-red-600 bg-red-50",
       path: "/delivery/profile/safety-privacy",
     },
@@ -180,7 +198,7 @@ const Profile = () => {
             </p>
             <div className="flex items-center space-x-2">
               <span className="bg-white/20 px-2 py-0.5 rounded text-xs font-medium backdrop-blur-sm">
-                ID: {user?.id?.slice(-6).toUpperCase() || user?._id?.slice(-6).toUpperCase() || "882190"}
+                ID: {user?.id?.slice(-6).toUpperCase() || user?._id?.slice(-6).toUpperCase() || "—"}
               </span>
               <span className="bg-brand-500 text-primary-foreground px-2 py-0.5 rounded text-xs font-bold shadow-sm">
                 {user?.isVerified ? "VERIFIED" : "PENDING"}
@@ -200,22 +218,15 @@ const Profile = () => {
           <p className="text-gray-400 text-[10px] uppercase font-bold tracking-wider">
             Joined
           </p>
-          <p className="font-bold text-gray-900 text-lg">Jan '24</p>
+          <p className="font-bold text-gray-900 text-lg">{joined}</p>
         </div>
         <div className="w-px bg-gray-100"></div>
         <div className="flex-1">
           <p className="text-gray-400 text-[10px] uppercase font-bold tracking-wider">
             Trips
           </p>
-          <p className="font-bold text-gray-900 text-lg">1,240</p>
-        </div>
-        <div className="w-px bg-gray-100"></div>
-        <div className="flex-1">
-          <p className="text-gray-400 text-[10px] uppercase font-bold tracking-wider">
-            Rating
-          </p>
-          <p className="font-bold text-gray-900 text-lg flex justify-center items-center">
-            4.8 <span className="text-yellow-400 text-sm ml-1">★</span>
+          <p className="font-bold text-gray-900 text-lg">
+            {trips === null ? "—" : trips.toLocaleString("en-IN")}
           </p>
         </div>
       </motion.div>

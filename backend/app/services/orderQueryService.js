@@ -454,7 +454,7 @@ export async function getOrderWithAccess(orderId, userId, role) {
   let order = await Order.findOne(orderKey)
     .populate("customer", "name email phone")
     .populate("items.product", "name mainImage price salePrice")
-    .populate("deliveryBoy", "name phone")
+    .populate("deliveryBoy", "name phone profileImage vehicleNumber")
     .populate("returnDeliveryBoy", "name phone")
     .populate("seller", "shopName name address locality city state pincode phone location")
     .lean();

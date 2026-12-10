@@ -136,12 +136,7 @@ const Dashboard = () => {
               {user?.name || "Delivery Partner"}
             </h2>
             <div className="flex items-center text-sm font-medium">
-              <span className="flex items-center bg-yellow-50 text-yellow-600 px-1.5 py-0.5 rounded border border-yellow-100">
-                <Star size={12} fill="currentColor" className="mr-1" />
-                4.8
-              </span>
-              <span className="text-gray-300 mx-2">•</span>
-              <span className="ds-caption text-gray-500">ID: {user?.id?.slice(-6).toUpperCase() || user?._id?.slice(-6).toUpperCase() || "882190"}</span>
+              <span className="ds-caption text-gray-500">ID: {user?.id?.slice(-6).toUpperCase() || user?._id?.slice(-6).toUpperCase() || "—"}</span>
             </div>
           </div>
         </div>
@@ -285,9 +280,6 @@ const Dashboard = () => {
             <span className="text-2xl font-bold text-gray-400 mr-1">₹</span>
             <span className="text-4xl font-extrabold text-gray-900 tracking-tight">
               {earnings.today}
-            </span>
-            <span className="ml-3 text-brand-600 text-xs font-bold flex items-center bg-brand-50 border border-brand-100 px-2 py-1 rounded-full">
-              <TrendingUp size={12} className="mr-1" /> +12%
             </span>
           </div>
 

@@ -17,8 +17,8 @@ const PersonalDetails = () => {
     phone: "",
     email: "",
     address: "",
-    dob: "1995-08-15",
-    bloodGroup: "O+",
+    dob: "",
+    bloodGroup: "",
   });
 
   useEffect(() => {
@@ -28,8 +28,8 @@ const PersonalDetails = () => {
         phone: user.phone || "",
         email: user.email || "",
         address: user.address || "",
-        dob: user.dob || "1995-08-15",
-        bloodGroup: user.bloodGroup || "O+",
+        dob: user.dob || "",
+        bloodGroup: user.bloodGroup || "",
       });
     }
   }, [user]);
@@ -53,6 +53,8 @@ const PersonalDetails = () => {
         name: formData.fullName,
         email: formData.email,
         address: formData.address,
+        dob: formData.dob,
+        bloodGroup: formData.bloodGroup,
       });
       if (response.data.success) {
         await refreshUser();
@@ -127,7 +129,7 @@ const PersonalDetails = () => {
               </button>
             )}
           </div>
-          <p className="mt-3 text-sm text-gray-500">Delivery Partner ID: {user?.id?.slice(-6).toUpperCase() || user?._id?.slice(-6).toUpperCase() || "882190"}</p>
+          <p className="mt-3 text-sm text-gray-500">Delivery Partner ID: {user?.id?.slice(-6).toUpperCase() || user?._id?.slice(-6).toUpperCase() || "—"}</p>
         </div>
 
         {/* Form Fields */}

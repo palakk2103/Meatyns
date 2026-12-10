@@ -385,7 +385,7 @@ export const getDeliveryProfile = async (req, res) => {
 ================================ */
 export const updateDeliveryProfile = async (req, res) => {
     try {
-        const { name, vehicleType, vehicleNumber, drivingLicenseNumber, currentArea, isOnline, email, address, accountHolder, accountNumber, ifsc } = req.body;
+        const { name, vehicleType, vehicleNumber, drivingLicenseNumber, currentArea, isOnline, email, address, accountHolder, accountNumber, ifsc, emergencyContacts, dob, bloodGroup } = req.body;
 
         const delivery = await Delivery.findById(req.user.id);
         if (!delivery) {
@@ -402,6 +402,20 @@ export const updateDeliveryProfile = async (req, res) => {
         if (accountHolder !== undefined) delivery.accountHolder = accountHolder;
         if (accountNumber !== undefined) delivery.accountNumber = accountNumber;
         if (ifsc !== undefined) delivery.ifsc = ifsc;
+        if (dob !== undefined) delivery.dob = dob;
+        if (bloodGroup !== undefined) delivery.bloodGroup = bloodGroup;
+        if (emergencyContacts !== undefined) {
+            const valid =
+                Array.isArray(emergencyContacts) &&
+                emergencyContacts.length <= 5 &&
+                emergencyContacts.every(
+                    (c) => String(c?.name || "").trim() && /^\d{10}$/.test(String(c?.phone || "")),
+                );
+            if (!valid) {
+                return handleResponse(res, 400, "Add up to 5 contacts, each with a name and 10 digit phone number");
+            }
+            delivery.emergencyContacts = emergencyContacts;
+        }
 
         // Capture going-offline transition before the save so we know whether
         // to drop the rider's realtime presence nodes after the write.

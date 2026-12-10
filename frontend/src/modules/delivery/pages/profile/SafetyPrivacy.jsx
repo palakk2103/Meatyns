@@ -6,46 +6,60 @@ import Card from "@/shared/components/ui/Card";
 import Input from "@/shared/components/ui/Input";
 import { toast } from "sonner";
 import { useSettings } from "@core/context/SettingsContext";
+import { useAuth } from "@core/context/AuthContext";
+import { deliveryApi } from "../../services/deliveryApi";
 
 const SafetyPrivacy = () => {
   const navigate = useNavigate();
   const { settings } = useSettings();
   const appName = settings?.appName || "App";
 
-  const [contacts, setContacts] = useState(() => {
-    const saved = localStorage.getItem("emergencyContacts");
-    if (saved) {
-      try {
-        return JSON.parse(saved);
-      } catch (e) {
-        // ignore
-      }
-    }
-    return [
-      { id: 1, name: "Pooja Kumar (Wife)", phone: "+91 98765 12345" },
-      { id: 2, name: "Ravi Singh (Brother)", phone: "+91 98765 67890" },
-    ];
-  });
-
-  React.useEffect(() => {
-    localStorage.setItem("emergencyContacts", JSON.stringify(contacts));
-  }, [contacts]);
+  const { user, refreshUser } = useAuth();
+  const contacts = user?.emergencyContacts || [];
 
   const [newContact, setNewContact] = useState({ name: "", phone: "" });
   const [showAddContact, setShowAddContact] = useState(false);
+  const [saving, setSaving] = useState(false);
 
-  const handleAddContact = () => {
-    if (newContact.name && newContact.phone) {
-      setContacts([...contacts, { ...newContact, id: Date.now() }]);
-      setNewContact({ name: "", phone: "" });
-      setShowAddContact(false);
-      toast.success("Emergency contact added!");
+  // Older builds cached demo contacts on the device; drop them.
+  React.useEffect(() => {
+    localStorage.removeItem("emergencyContacts");
+  }, []);
+
+  const saveContacts = async (next, successMessage) => {
+    try {
+      setSaving(true);
+      await deliveryApi.updateProfile({
+        emergencyContacts: next.map(({ name, phone }) => ({ name, phone })),
+      });
+      await refreshUser();
+      toast.success(successMessage);
+      return true;
+    } catch (error) {
+      toast.error(error.response?.data?.message || "Could not save contacts");
+      return false;
+    } finally {
+      setSaving(false);
     }
   };
 
-  const handleRemoveContact = (id) => {
-    setContacts(contacts.filter((c) => c.id !== id));
-    toast.success("Contact removed");
+  const handleAddContact = async () => {
+    const name = newContact.name.trim();
+    if (!name || newContact.phone.length !== 10) {
+      return toast.error("Enter a name and a 10 digit phone number");
+    }
+    const saved = await saveContacts(
+      [...contacts, { name, phone: newContact.phone }],
+      "Emergency contact added!",
+    );
+    if (saved) {
+      setNewContact({ name: "", phone: "" });
+      setShowAddContact(false);
+    }
+  };
+
+  const handleRemoveContact = (index) => {
+    saveContacts(contacts.filter((_, i) => i !== index), "Contact removed");
   };
 
   return (
@@ -70,12 +84,15 @@ const SafetyPrivacy = () => {
             <Shield size={20} className="mr-2 text-primary" /> Emergency Contacts
           </h2>
           <p className="text-sm text-gray-500 mb-4">
-            These contacts will be notified if you trigger the SOS alert during a delivery.
+            People to reach if something happens to you during a delivery.
           </p>
 
           <div className="space-y-3">
-            {contacts.map((contact) => (
-              <Card key={contact.id} className="p-4 flex justify-between items-center">
+            {contacts.length === 0 && (
+              <p className="text-sm text-gray-400 text-center py-2">No emergency contacts added yet.</p>
+            )}
+            {contacts.map((contact, index) => (
+              <Card key={`${contact.phone}-${index}`} className="p-4 flex justify-between items-center">
                 <div>
                   <h4 className="font-bold text-gray-800">{contact.name}</h4>
                   <p className="text-sm text-gray-500 flex items-center mt-1">
@@ -86,7 +103,8 @@ const SafetyPrivacy = () => {
                   variant="ghost" 
                   size="icon" 
                   className="text-red-500 hover:bg-red-50 flex-shrink-0"
-                  onClick={() => handleRemoveContact(contact.id)}
+                  disabled={saving}
+                  onClick={() => handleRemoveContact(index)}
                 >
                   <Trash2 size={18} />
                 </Button>
@@ -109,11 +127,11 @@ const SafetyPrivacy = () => {
                   maxLength={10}
                 />
                 <div className="flex space-x-2">
-                  <Button size="sm" onClick={handleAddContact} className="flex-1">Save</Button>
+                  <Button size="sm" onClick={handleAddContact} disabled={saving} className="flex-1">Save</Button>
                   <Button size="sm" variant="ghost" onClick={() => setShowAddContact(false)} className="flex-1">Cancel</Button>
                 </div>
               </Card>
-            ) : (
+            ) : contacts.length < 5 && (
               <Button 
                 variant="outline" 
                 className="w-full border-dashed border-gray-300 text-gray-500 hover:border-primary hover:text-primary"
@@ -131,24 +149,20 @@ const SafetyPrivacy = () => {
             <Lock size={20} className="mr-2 text-primary" /> Privacy Settings
           </h2>
           <Card className="divide-y divide-gray-100">
-            <div className="p-4 flex justify-between items-center">
-              <div>
-                <h4 className="font-medium text-gray-800">Share Live Location</h4>
-                <p className="text-xs text-gray-500">Allow customers to track you during delivery</p>
+            {[
+              ["Live Location", "Customers can track you during delivery"],
+              ["Profile Visibility", "Customers can see your name and photo"],
+            ].map(([title, description]) => (
+              <div key={title} className="p-4 flex justify-between items-center gap-3">
+                <div>
+                  <h4 className="font-medium text-gray-800">{title}</h4>
+                  <p className="text-xs text-gray-500">{description}</p>
+                </div>
+                <span className="flex-shrink-0 text-brand-600 bg-brand-50 px-2 py-1 rounded text-[10px] font-bold uppercase tracking-wider">
+                  Always on
+                </span>
               </div>
-              <div className="relative inline-block w-12 h-6 transition duration-200 ease-in-out rounded-full bg-brand-500 cursor-pointer">
-                <span className="absolute left-6 top-1 bg-white w-4 h-4 rounded-full shadow-sm transition-transform duration-200 ease-in-out transform"></span>
-              </div>
-            </div>
-            <div className="p-4 flex justify-between items-center">
-              <div>
-                <h4 className="font-medium text-gray-800">Profile Visibility</h4>
-                <p className="text-xs text-gray-500">Show your photo to customers</p>
-              </div>
-              <div className="relative inline-block w-12 h-6 transition duration-200 ease-in-out rounded-full bg-brand-500 cursor-pointer">
-                <span className="absolute left-6 top-1 bg-white w-4 h-4 rounded-full shadow-sm transition-transform duration-200 ease-in-out transform"></span>
-              </div>
-            </div>
+            ))}
           </Card>
         </section>
 

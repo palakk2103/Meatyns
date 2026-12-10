@@ -34,7 +34,7 @@ const HelpSupport = () => {
     {
       question: "I had an accident during delivery. What to do?",
       answer:
-        "Use the SOS button immediately in the Safety section. Our emergency response team will contact you and provide assistance.",
+        "Get to a safe place, then call Rider Support so the team can help you.",
     },
   ];
 

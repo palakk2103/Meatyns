@@ -11,7 +11,6 @@ import {
   ChevronUp,
   FileText,
   ShieldCheck,
-  AlertTriangle,
   Bike,
   CreditCard,
   Headphones,
@@ -50,13 +49,13 @@ const RIDER_FAQS = [
     category: "Emergencies & Safety",
     question: "What to do in case of a bike breakdown or road accident during an active delivery?",
     answer:
-      "Your safety is our #1 priority. Immediately trigger the in-app SOS button or call the 24/7 Rider Emergency Helpline. Our emergency support team will assign a backup rider to take over the delivery and dispatch road assistance if needed.",
+      "Your safety is our #1 priority. Immediately call Rider Support from this page. Our emergency support team will assign a backup rider to take over the delivery and dispatch road assistance if needed.",
   },
   {
     category: "Onboarding & Documents",
     question: "How do I update my Driving License, Vehicle Number, or Bank Account?",
     answer:
-      "You can submit updated document photos or bank details through Profile > Documents or Profile > Bank Account. Our fleet verification team approves updates within 2 to 4 business hours.",
+      "You can update bank details through Profile > Bank Account. To change your Driving License or Vehicle Number, contact Rider Support.",
   },
 ];
 
@@ -122,7 +121,7 @@ const DeliverySupportPage = () => {
         </div>
 
         {/* Quick Contact Grid */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
           <a
             href={`tel:${supportPhone}`}
             className="bg-white p-4 rounded-2xl border border-indigo-100 shadow-xs flex flex-col items-center justify-center text-center gap-2 hover:border-indigo-400 hover:shadow-md transition-all cursor-pointer group no-underline"
@@ -153,7 +152,7 @@ const DeliverySupportPage = () => {
 
           <a
             href={`mailto:${supportEmail}`}
-            className="bg-white p-4 rounded-2xl border border-indigo-100 shadow-xs flex flex-col items-center justify-center text-center gap-2 hover:border-indigo-400 hover:shadow-md transition-all cursor-pointer group no-underline"
+            className="col-span-2 sm:col-span-1 bg-white p-4 rounded-2xl border border-indigo-100 shadow-xs flex flex-col items-center justify-center text-center gap-2 hover:border-indigo-400 hover:shadow-md transition-all cursor-pointer group no-underline"
           >
             <div className="h-11 w-11 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center group-hover:scale-105 transition-transform">
               <Mail size={22} />
@@ -164,15 +163,6 @@ const DeliverySupportPage = () => {
             </div>
           </a>
 
-          <div className="bg-white p-4 rounded-2xl border border-indigo-100 shadow-xs flex flex-col items-center justify-center text-center gap-2">
-            <div className="h-11 w-11 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center">
-              <AlertTriangle size={22} />
-            </div>
-            <div>
-              <h3 className="font-bold text-gray-900 text-sm">Emergency SOS</h3>
-              <p className="text-[10px] text-red-600 font-bold mt-0.5">Accident / Breakdown</p>
-            </div>
-          </div>
         </div>
 
         {/* Fleet Depot / Central Hub Address */}

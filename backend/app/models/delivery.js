@@ -58,6 +58,24 @@ const deliverySchema = new mongoose.Schema(
             drivingLicense: { type: String },
         },
 
+        dob: {
+            type: String,
+            trim: true,
+        },
+
+        bloodGroup: {
+            type: String,
+            trim: true,
+        },
+
+        emergencyContacts: [
+            {
+                _id: false,
+                name: { type: String, required: true, trim: true },
+                phone: { type: String, required: true, trim: true },
+            },
+        ],
+
         vehicleNumber: {
             type: String,
             trim: true,

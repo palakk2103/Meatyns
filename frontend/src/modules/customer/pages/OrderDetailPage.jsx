@@ -1219,14 +1219,15 @@ const OrderDetailPage = () => {
               <div className="flex items-center gap-4">
                 <div className="relative">
                   <div className="h-14 w-14 rounded-full bg-white/20 backdrop-blur-sm overflow-hidden border-2 border-white/40 shadow-lg">
-                    <img
-                      src="https://images.unsplash.com/photo-1633332755192-727a05c4013d?w=100&auto=format&fit=crop&q=60"
-                      alt="Rider"
-                      className="h-full w-full object-cover"
-                    />
-                  </div>
-                  <div className="absolute -bottom-1 -right-1 bg-white text-brand-600 text-[9px] font-bold px-1.5 py-0.5 rounded-full flex items-center gap-0.5 shadow-md">
-                    4.8 ★
+                    {order.deliveryBoy?.profileImage ? (
+                      <img
+                        src={order.deliveryBoy.profileImage}
+                        alt="Rider"
+                        className="h-full w-full object-cover"
+                      />
+                    ) : (
+                      <User className="h-full w-full p-3 text-white" />
+                    )}
                   </div>
                 </div>
                 <div className="flex-1">
@@ -1882,8 +1883,16 @@ const OrderDetailPage = () => {
 
                   {/* Rider Info Row */}
                   <div className="flex items-center gap-3 p-3 rounded-xl bg-slate-50 border border-slate-100 text-left">
-                    <div className="w-10 h-10 rounded-full bg-slate-800 text-white flex items-center justify-center font-bold text-xs flex-shrink-0">
-                      <User size={18} />
+                    <div className="w-10 h-10 rounded-full overflow-hidden bg-slate-800 text-white flex items-center justify-center font-bold text-xs flex-shrink-0">
+                      {order.deliveryBoy?.profileImage ? (
+                        <img
+                          src={order.deliveryBoy.profileImage}
+                          alt="Rider"
+                          className="h-full w-full object-cover"
+                        />
+                      ) : (
+                        <User size={18} />
+                      )}
                     </div>
                     <div className="min-w-0 flex-1">
                       <p className="text-xs font-bold text-slate-900 truncate">
