@@ -12,6 +12,11 @@ import {
     getDeliveryPartners,
     approveDeliveryPartner,
     rejectDeliveryPartner,
+    reviewDeliveryPartnerDocument,
+    addDeliveryPartner,
+    editDeliveryPartner,
+    changeDeliveryPartnerStatus,
+    messageDeliveryPartner,
     getActiveFleet,
     getAdminWalletData,
     getDeliveryTransactions,
@@ -233,6 +238,18 @@ router.delete(
     allowRoles("admin"),
     rejectDeliveryPartner
 );
+
+router.patch(
+    "/delivery-partners/:id/documents/:key",
+    verifyToken,
+    allowRoles("admin"),
+    reviewDeliveryPartnerDocument
+);
+
+router.post("/delivery-partners", verifyToken, allowRoles("admin"), addDeliveryPartner);
+router.patch("/delivery-partners/:id", verifyToken, allowRoles("admin"), editDeliveryPartner);
+router.patch("/delivery-partners/:id/status", verifyToken, allowRoles("admin"), changeDeliveryPartnerStatus);
+router.post("/delivery-partners/:id/message", verifyToken, allowRoles("admin"), messageDeliveryPartner);
 
 router.get("/active-fleet", verifyToken, allowRoles("admin"), getActiveFleet);
 router.get("/wallet-data", verifyToken, allowRoles("admin"), getAdminWalletData);

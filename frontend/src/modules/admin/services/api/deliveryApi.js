@@ -7,6 +7,14 @@ import axiosInstance from '@core/api/axios';
 export const adminDeliveryApi = {
     getDeliveryPartners: (params) =>
         axiosInstance.get('/admin/delivery-partners', { params }),
+    addDeliveryPartner: (data) => axiosInstance.post('/admin/delivery-partners', data),
+    updateDeliveryPartner: (id, data) => axiosInstance.patch(`/admin/delivery-partners/${id}`, data),
+    setDeliveryPartnerActive: (id, active) =>
+        axiosInstance.patch(`/admin/delivery-partners/${id}/status`, { active }),
+    messageDeliveryPartner: (id, message) =>
+        axiosInstance.post(`/admin/delivery-partners/${id}/message`, { message }),
+    reviewDeliveryDocument: (id, key, data) =>
+        axiosInstance.patch(`/admin/delivery-partners/${id}/documents/${key}`, data),
     approveDeliveryPartner: (id) =>
         axiosInstance.patch(`/admin/delivery-partners/approve/${id}`),
     rejectDeliveryPartner: (id) =>

@@ -1,11 +1,14 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import { ArrowLeft, FileCheck, XCircle, Clock } from "lucide-react";
+import { ArrowLeft, FileCheck, XCircle, Clock, UploadCloud } from "lucide-react";
+import { toast } from "sonner";
+import { deliveryApi } from "../../services/deliveryApi";
 import Button from "@/shared/components/ui/Button";
 import Card from "@/shared/components/ui/Card";
 import { useAuth } from "@core/context/AuthContext";
 
-// Documents collected at signup. Admin reviews them together with the application.
+// Documents collected at signup. Admin can later reject one and ask for it again.
+const ACCEPTED_TYPES = "image/jpeg,image/png,image/webp,application/pdf";
 const DOCUMENT_TYPES = [
   { key: "aadhar", title: "Aadhar Card" },
   { key: "pan", title: "PAN Card" },
@@ -14,15 +17,52 @@ const DOCUMENT_TYPES = [
 
 const Documents = () => {
   const navigate = useNavigate();
-  const { user } = useAuth();
+  const { user, refreshUser } = useAuth();
   const [previewDoc, setPreviewDoc] = useState(null);
+  const [uploadingKey, setUploadingKey] = useState("");
+
+  // Pick up a rejection or approval made since the rider logged in.
+  useEffect(() => {
+    refreshUser();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const handleReupload = async (key, input) => {
+    const file = input.files[0];
+    input.value = "";
+    if (!file) return;
+    if (!ACCEPTED_TYPES.split(",").includes(file.type)) {
+      toast.error("Please upload a JPG, PNG, WebP or PDF file");
+      return;
+    }
+    const formData = new FormData();
+    formData.append("file", file);
+    setUploadingKey(key);
+    try {
+      const response = await deliveryApi.reuploadDocument(key, formData);
+      toast.success(response.data.message);
+      await refreshUser();
+    } catch (error) {
+      toast.error(error.response?.data?.message || "Upload failed");
+    } finally {
+      setUploadingKey("");
+    }
+  };
 
   const docs = DOCUMENT_TYPES.map((doc) => ({
     ...doc,
     url: user?.documents?.[doc.key] || "",
+    review: user?.documentReviews?.[doc.key],
   }));
 
-  const getStatusBadge = (url) => {
+  const getStatusBadge = ({ url, review }) => {
+    if (review?.status === "rejected") {
+      return (
+        <span className="flex items-center text-red-600 bg-red-50 px-2 py-1 rounded text-[10px] font-bold uppercase tracking-wider">
+          <XCircle size={12} className="mr-1" /> Rejected
+        </span>
+      );
+    }
     if (!url) {
       return (
         <span className="flex items-center text-gray-500 bg-gray-100 px-2 py-1 rounded text-[10px] font-bold uppercase tracking-wider">
@@ -30,7 +70,7 @@ const Documents = () => {
         </span>
       );
     }
-    return user?.isVerified ? (
+    return user?.isVerified && review?.status !== "pending" ? (
       <span className="flex items-center text-brand-600 bg-brand-50 px-2 py-1 rounded text-[10px] font-bold uppercase tracking-wider">
         <FileCheck size={12} className="mr-1" /> Verified
       </span>
@@ -61,8 +101,29 @@ const Documents = () => {
           <Card key={doc.key} className="p-4 border border-gray-100">
             <div className="flex justify-between items-start mb-2">
               <h4 className="font-bold text-gray-800">{doc.title}</h4>
-              {getStatusBadge(doc.url)}
+              {getStatusBadge(doc)}
             </div>
+
+            {doc.review?.status === "rejected" && (
+              <>
+                <p className="text-xs text-red-700 bg-red-50 rounded p-2 mb-2">
+                  Reason: {doc.review.reason}
+                </p>
+                <label
+                  className={`flex items-center justify-center w-full h-10 mb-2 rounded-lg bg-black text-white text-xs font-bold cursor-pointer ${uploadingKey ? "opacity-60 pointer-events-none" : ""}`}
+                >
+                  <UploadCloud size={14} className="mr-2" />
+                  {uploadingKey === doc.key ? "Uploading..." : "Re-upload"}
+                  <input
+                    type="file"
+                    accept={ACCEPTED_TYPES}
+                    className="hidden"
+                    disabled={Boolean(uploadingKey)}
+                    onChange={(e) => handleReupload(doc.key, e.target)}
+                  />
+                </label>
+              </>
+            )}
 
             {doc.url && (
               <Button
@@ -92,11 +153,15 @@ const Documents = () => {
               </button>
             </div>
             <div className="p-4 flex flex-col items-center justify-center bg-gray-100 min-h-[300px] gap-3">
-              <img
-                src={previewDoc.url}
-                alt={previewDoc.title}
-                className="rounded-lg border shadow-sm max-w-full max-h-[60vh] object-contain"
-              />
+              {/\.pdf($|\?)/i.test(previewDoc.url) ? (
+                <p className="text-sm text-gray-600">This is a PDF file. Use the link below to open it.</p>
+              ) : (
+                <img
+                  src={previewDoc.url}
+                  alt={previewDoc.title}
+                  className="rounded-lg border shadow-sm max-w-full max-h-[60vh] object-contain"
+                />
+              )}
               <a
                 href={previewDoc.url}
                 target="_blank"

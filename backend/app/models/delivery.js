@@ -1,6 +1,16 @@
 import mongoose from "mongoose";
 import bcrypt from "bcrypt";
 
+// Admin review of a single document after the rider is approved.
+const documentReviewSchema = new mongoose.Schema(
+    {
+        status: { type: String, enum: ["pending", "approved", "rejected"] },
+        reason: { type: String, trim: true, default: "" },
+        updatedAt: { type: Date },
+    },
+    { _id: false },
+);
+
 const deliverySchema = new mongoose.Schema(
     {
         name: {
@@ -66,6 +76,12 @@ const deliverySchema = new mongoose.Schema(
             select: false,
         },
 
+        documentReviews: {
+            aadhar: documentReviewSchema,
+            pan: documentReviewSchema,
+            drivingLicense: documentReviewSchema,
+        },
+
         documents: {
             aadhar: { type: String },
             pan: { type: String },
@@ -121,7 +137,7 @@ const deliverySchema = new mongoose.Schema(
 
         applicationStatus: {
             type: String,
-            enum: ["pending", "approved", "rejected"],
+            enum: ["pending", "approved", "rejected", "deactivated"],
         },
 
         reviewedAt: {

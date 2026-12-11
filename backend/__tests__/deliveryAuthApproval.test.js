@@ -336,7 +336,7 @@ describe("Delivery registration and admin approval flow", () => {
     expect(mockDeliveryFind).toHaveBeenCalledWith(
       expect.objectContaining({
         isVerified: false,
-        applicationStatus: { $ne: "rejected" },
+        applicationStatus: { $nin: ["rejected", "deactivated"] },
         phoneVerified: { $ne: false },
       }),
     );

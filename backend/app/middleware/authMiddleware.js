@@ -188,7 +188,9 @@ export const requireApprovedDelivery = async (req, res, next) => {
 
     if (!isApproved) {
       const message =
-        applicationStatus === "rejected"
+        applicationStatus === "deactivated"
+          ? "Delivery partner account is deactivated. Please contact admin support."
+          : applicationStatus === "rejected"
           ? "Delivery partner application rejected. Please contact admin support."
           : "Delivery partner account is under admin review.";
 

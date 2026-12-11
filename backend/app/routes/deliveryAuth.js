@@ -7,6 +7,7 @@ import {
   getDeliveryProfile,
   updateDeliveryProfile,
   deleteDeliveryAccount,
+  reuploadDocument,
 } from "../controller/deliveryAuthController.js";
 import {
   getDeliveryStats,
@@ -32,6 +33,10 @@ import multer from "multer";
 
 const router = express.Router();
 const upload = multer({ storage: multer.memoryStorage() });
+const documentUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 10 * 1024 * 1024, files: 1 },
+});
 
 router.post(
   "/send-signup-otp",
@@ -47,6 +52,14 @@ router.post("/login-password", authRouteRateLimiter, loginDeliveryWithPassword);
 // Profile routes
 router.get("/profile", verifyToken, getDeliveryProfile);
 router.put("/profile", verifyToken, requireApprovedDelivery, updateDeliveryProfile);
+router.post(
+  "/documents/:key",
+  verifyToken,
+  allowRoles("delivery"),
+  requireApprovedDelivery,
+  documentUpload.single("file"),
+  reuploadDocument,
+);
 router.delete("/profile", verifyToken, allowRoles("delivery"), deleteDeliveryAccount);
 router.delete("/account", verifyToken, allowRoles("delivery"), deleteDeliveryAccount);
 router.get("/stats", verifyToken, requireApprovedDelivery, getDeliveryStats);

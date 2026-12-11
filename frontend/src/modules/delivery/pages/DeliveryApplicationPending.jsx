@@ -34,6 +34,8 @@ const DeliveryApplicationPending = () => {
   }
 
   const isRejected = applicationStatus === "rejected";
+  const isDeactivated = applicationStatus === "deactivated";
+  const isBlocked = isRejected || isDeactivated;
 
   return (
     <div className="min-h-screen bg-[#F0F4FF] flex flex-col items-center justify-center py-8 px-4 font-['Outfit',_sans-serif] relative overflow-hidden">
@@ -67,29 +69,29 @@ const DeliveryApplicationPending = () => {
 
             <div
               className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-black uppercase tracking-wider ${
-                isRejected
+                isBlocked
                   ? "bg-rose-50 text-rose-600 border border-rose-100"
                   : "bg-amber-50 text-amber-700 border border-amber-200"
               }`}
             >
-              {isRejected ? (
+              {isBlocked ? (
                 <ShieldAlert className="h-3.5 w-3.5" />
               ) : (
                 <Clock3 className="h-3.5 w-3.5" />
               )}
-              {isRejected ? "Application Rejected" : "Under Review"}
+              {isDeactivated ? "Deactivated" : isRejected ? "Application Rejected" : "Under Review"}
             </div>
           </div>
 
           <div className="flex justify-center mb-5">
             <div
               className={`w-16 h-16 rounded-3xl flex items-center justify-center ${
-                isRejected
+                isBlocked
                   ? "bg-rose-50 text-rose-600"
                   : "bg-amber-50 text-amber-600"
               }`}
             >
-              {isRejected ? (
+              {isBlocked ? (
                 <ShieldAlert className="w-8 h-8" />
               ) : (
                 <Clock3 className="w-8 h-8" />
@@ -98,13 +100,17 @@ const DeliveryApplicationPending = () => {
           </div>
 
           <h1 className="text-2xl font-black text-gray-900 text-center leading-tight">
-            {isRejected
+            {isDeactivated
+              ? "Your account is deactivated"
+              : isRejected
               ? "Your delivery application needs attention"
               : "Your account is under review"}
           </h1>
 
           <p className="mt-3 text-sm text-gray-500 font-medium text-center leading-relaxed">
-            {isRejected
+            {isDeactivated
+              ? "You cannot log in or take orders right now. Please contact support."
+              : isRejected
               ? "You cannot log in to the delivery dashboard because your application was rejected. Please contact support or register again with updated details."
               : "Thank you for registering! Your details and documents have been sent to the admin for approval. You will be able to log in once the admin approves your account."}
           </p>
@@ -118,7 +124,7 @@ const DeliveryApplicationPending = () => {
             </div>
           ) : null}
 
-          {!isRejected ? (
+          {!isBlocked ? (
             <div className="mt-5 rounded-2xl border border-brand-100 bg-brand-50/50 px-4 py-3.5 text-xs text-gray-700 flex items-start gap-3">
               <CheckCircle2 className="h-4 w-4 mt-0.5 shrink-0 text-brand-600" />
               <p className="font-semibold leading-relaxed">

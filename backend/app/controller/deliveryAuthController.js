@@ -7,8 +7,11 @@ import { generateOTP, useRealSMS, MOCK_OTP } from "../utils/otp.js";
 import { checkLoginOtp, createLoginOtp, isTestOtpIdentifier, LOGIN_OTP_TTL_MINUTES } from "../utils/loginOtp.js";
 import { sendLoginOtpEmail, useRealEmailOTP } from "../services/emailService.js";
 import { uploadToCloudinary } from "../services/mediaService.js";
+import { reuploadDeliveryDocument } from "../services/deliveryDocumentService.js";
 import { clearRiderPresence } from "../services/firebaseService.js";
 import { getDeliveryApprovalState } from "../utils/deliveryApproval.js";
+
+const DEACTIVATED_MESSAGE = "Your delivery partner account is deactivated. Please contact support.";
 
 const generateToken = (delivery) =>
     jwt.sign(
@@ -53,6 +56,11 @@ export const signupDelivery = async (req, res) => {
 
         if (delivery && delivery.isVerified) {
             return handleResponse(res, 400, "Delivery partner already exists");
+        }
+
+        // Registering again must not undo an admin's deactivation.
+        if (delivery?.applicationStatus === "deactivated") {
+            return handleResponse(res, 403, DEACTIVATED_MESSAGE);
         }
 
         const existingApproval = getDeliveryApprovalState(delivery);
@@ -125,6 +133,8 @@ export const signupDelivery = async (req, res) => {
             ifsc,
             aadharNumber,
             panNumber,
+            // A fresh application starts with no per-document reviews.
+            documentReviews: {},
             profileImage: profileImageUrl,
             documents: {
                 aadhar: aadharUrl,
@@ -269,6 +279,10 @@ export const verifyDeliveryOTP = async (req, res) => {
             return handleResponse(res, 400, check.message);
         }
 
+        if (delivery.applicationStatus === "deactivated") {
+            return handleResponse(res, 403, DEACTIVATED_MESSAGE);
+        }
+
         const wasPhoneVerified = delivery.phoneVerified === true;
         delivery.phoneVerified = true;
         delivery.otp = undefined;
@@ -350,6 +364,10 @@ export const loginDeliveryWithPassword = async (req, res) => {
             return handleResponse(res, 401, "Invalid email or password");
         }
 
+        if (delivery.applicationStatus === "deactivated") {
+            return handleResponse(res, 403, DEACTIVATED_MESSAGE);
+        }
+
         const { applicationStatus, isApproved, rejectionReason } =
             getDeliveryApprovalState(delivery);
 
@@ -380,6 +398,22 @@ export const loginDeliveryWithPassword = async (req, res) => {
         });
     } catch (error) {
         return handleResponse(res, 500, error.message);
+    }
+};
+
+/* ===============================
+   RE-UPLOAD A REJECTED DOCUMENT
+================================ */
+export const reuploadDocument = async (req, res) => {
+    try {
+        const delivery = await reuploadDeliveryDocument({
+            riderId: req.user.id,
+            key: req.params.key,
+            file: req.file,
+        });
+        return handleResponse(res, 200, "Document uploaded. Waiting for admin approval.", delivery);
+    } catch (error) {
+        return handleResponse(res, error.statusCode || 500, error.message);
     }
 };
 

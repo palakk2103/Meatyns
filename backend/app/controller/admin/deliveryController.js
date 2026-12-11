@@ -2,6 +2,13 @@ import Delivery from "../../models/delivery.js";
 import Order from "../../models/order.js";
 import handleResponse from "../../utils/helper.js";
 import getPagination from "../../utils/pagination.js";
+import { reviewDeliveryDocument } from "../../services/deliveryDocumentService.js";
+import {
+  createDeliveryPartner,
+  updateDeliveryPartner,
+  setDeliveryPartnerActive,
+  sendMessageToDeliveryPartner,
+} from "../../services/admin/deliveryPartnerService.js";
 
 export const getDeliveryPartners = async (req, res) => {
   try {
@@ -14,12 +21,14 @@ export const getDeliveryPartners = async (req, res) => {
       query.isOnline = false;
     }
 
-    if (verified === "true") {
+    if (status === "deactivated") {
+      query.applicationStatus = "deactivated";
+    } else if (verified === "true") {
       query.isVerified = true;
       query.applicationStatus = { $ne: "rejected" };
     } else if (verified === "false") {
       query.isVerified = false;
-      query.applicationStatus = { $ne: "rejected" };
+      query.applicationStatus = { $nin: ["rejected", "deactivated"] };
       query.phoneVerified = { $ne: false };
     }
 
@@ -122,6 +131,41 @@ export const rejectDeliveryPartner = async (req, res) => {
   }
 };
 
+export const reviewDeliveryPartnerDocument = async (req, res) => {
+  try {
+    const rider = await reviewDeliveryDocument({
+      riderId: req.params.id,
+      key: req.params.key,
+      action: req.body?.action,
+      reason: req.body?.reason,
+    });
+    return handleResponse(res, 200, "Document review saved", rider);
+  } catch (error) {
+    return handleResponse(res, error.statusCode || 500, error.message);
+  }
+};
+
+const partnerAction = (message, action) => async (req, res) => {
+  try {
+    return handleResponse(res, 200, message, await action(req));
+  } catch (error) {
+    return handleResponse(res, error.statusCode || 500, error.message);
+  }
+};
+
+export const addDeliveryPartner = partnerAction("Delivery partner added", (req) =>
+  createDeliveryPartner(req.body, req.user?.id),
+);
+export const editDeliveryPartner = partnerAction("Delivery partner updated", (req) =>
+  updateDeliveryPartner(req.params.id, req.body),
+);
+export const changeDeliveryPartnerStatus = partnerAction("Delivery partner status updated", (req) =>
+  setDeliveryPartnerActive(req.params.id, req.body?.active),
+);
+export const messageDeliveryPartner = partnerAction("Message sent", (req) =>
+  sendMessageToDeliveryPartner(req.params.id, req.body?.message),
+);
+
 export const getActiveFleet = async (req, res) => {
   try {
     const { page, limit, skip } = getPagination(req, {
@@ -141,7 +185,7 @@ export const getActiveFleet = async (req, res) => {
         .sort({ updatedAt: -1 })
         .skip(skip)
         .limit(limit)
-        .populate("deliveryBoy", "name phone documents vehicleType")
+        .populate("deliveryBoy", "name phone profileImage vehicleType")
         .populate("seller", "shopName address name")
         .populate("customer", "name phone")
         .lean(),
@@ -164,7 +208,7 @@ export const getActiveFleet = async (req, res) => {
         id: order.deliveryBoy?._id || "N/A",
         vehicle: order.deliveryBoy?.vehicleType || "N/A",
         image:
-          order.deliveryBoy?.documents?.profileImage ||
+          order.deliveryBoy?.profileImage ||
           "https://via.placeholder.com/200",
       },
       seller: {
