@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import {
   ChevronLeft,
@@ -17,47 +17,7 @@ import {
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useSettings } from "@core/context/SettingsContext";
-
-const RIDER_FAQS = [
-  {
-    category: "Earnings & Payouts",
-    question: "How are my delivery earnings and distance pay calculated?",
-    answer:
-      "Your earnings are calculated per delivery using: Base Order Pay + Per-Kilometer Distance Pay + Peak Hours Surge + Weekly Target Incentives. You can check the complete breakdown in real-time under your Earnings section.",
-  },
-  {
-    category: "Earnings & Payouts",
-    question: "When and how are payouts transferred to my bank account?",
-    answer:
-      "Weekly earnings are automatically transferred directly to your registered bank account every Tuesday via IMPS/NEFT. Daily on-demand withdrawals are also available for eligible partners with a minimal processing fee.",
-  },
-  {
-    category: "Orders & Navigation",
-    question: "What should I do if the customer is unreachable or the delivery address is wrong?",
-    answer:
-      "Wait at the doorstep and try calling the customer via the in-app call masked button. If there is no response after 3 attempts or 10 minutes, tap 'Report Issue' -> 'Customer Unreachable'. Our central dispatch team will either verify alternative numbers or guide you on returning items to the store.",
-  },
-  {
-    category: "Orders & Navigation",
-    question: "How do I deposit Cash on Delivery (COD) collections?",
-    // [REPLACED - COD page] old answer:
-    // "All cash collected from customers is tracked in your COD Cash balance. You must deposit COD collections through UPI or at the nearest Meatyns Partner Hub when your COD balance reaches the permitted ceiling limit.",
-    answer:
-      "Open COD Cash. If you have the money online, tap Pay Online to pay the admin. If you only have cash, give each outlet the cash of its orders and tap \"Gave cash to outlet\"; the outlet then confirms it in its app. Your delivery earning is already kept out of these amounts.",
-  },
-  {
-    category: "Emergencies & Safety",
-    question: "What to do in case of a bike breakdown or road accident during an active delivery?",
-    answer:
-      "Your safety is our #1 priority. Immediately call Rider Support from this page. Our emergency support team will assign a backup rider to take over the delivery and dispatch road assistance if needed.",
-  },
-  {
-    category: "Onboarding & Documents",
-    question: "How do I update my Driving License, Vehicle Number, or Bank Account?",
-    answer:
-      "You can update bank details through Profile > Bank Account. To change your Driving License or Vehicle Number, contact Rider Support.",
-  },
-];
+import axiosInstance from "@core/api/axios";
 
 const DeliverySupportPage = () => {
   const navigate = useNavigate();
@@ -68,6 +28,17 @@ const DeliverySupportPage = () => {
   const hubAddress = settings?.address || "";
 
   const [openIndex, setOpenIndex] = useState(null);
+  const [faqs, setFaqs] = useState([]);
+  const [isLoadingFaqs, setIsLoadingFaqs] = useState(true);
+
+  // Managed from Admin > FAQs (category "Delivery")
+  useEffect(() => {
+    axiosInstance
+      .get("/public/faqs", { params: { category: "Delivery", status: "published" } })
+      .then((res) => setFaqs(res.data?.result?.items || []))
+      .catch((error) => console.error("Error fetching FAQs:", error))
+      .finally(() => setIsLoadingFaqs(false));
+  }, []);
 
   const toggleAccordion = (index) => {
     setOpenIndex(openIndex === index ? null : index);
@@ -193,9 +164,14 @@ const DeliverySupportPage = () => {
           </div>
 
           <div className="space-y-3">
-            {RIDER_FAQS.map((faq, index) => (
+            {faqs.length === 0 && (
+              <p className="py-4 text-center text-xs text-gray-400">
+                {isLoadingFaqs ? "Loading FAQs..." : "No FAQs available"}
+              </p>
+            )}
+            {faqs.map((faq, index) => (
               <div
-                key={index}
+                key={faq._id}
                 className="bg-white rounded-2xl border border-indigo-100 shadow-xs overflow-hidden transition-all"
               >
                 <button
@@ -203,9 +179,6 @@ const DeliverySupportPage = () => {
                   className="w-full px-5 py-4 flex items-center justify-between text-left hover:bg-indigo-50/40 transition-colors cursor-pointer border-0 bg-transparent"
                 >
                   <div className="pr-3">
-                    <span className="text-[10px] font-black uppercase text-indigo-600 tracking-wider block mb-0.5">
-                      {faq.category}
-                    </span>
                     <span className="font-bold text-gray-800 text-xs sm:text-sm">
                       {faq.question}
                     </span>
