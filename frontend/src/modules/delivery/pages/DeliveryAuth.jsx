@@ -856,7 +856,7 @@ const DeliveryAuth = () => {
                         >
                           <div className="space-y-3">
                             {[
-                              { label: "Aadhar Card (Front/Back)", state: aadharFile, setter: setAadharFile, id: "aadhar" },
+                              { label: "Aadhar Card", state: aadharFile, setter: setAadharFile, id: "aadhar" },
                               { label: "PAN Card", state: panFile, setter: setPanFile, id: "pan" },
                               { label: "Driving License", state: dlFile, setter: setDlFile, id: "dl" },
                             ].map((doc) => (
