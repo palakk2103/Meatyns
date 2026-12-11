@@ -144,10 +144,10 @@ const DeliveryApplicationPending = () => {
                 Partner Support
               </Link>
               <Link
-                to="/"
+                to="/delivery/auth"
                 className="flex-1 py-3 rounded-2xl border border-gray-200 bg-gray-50 text-gray-700 text-xs font-bold text-center hover:bg-gray-100 transition-colors"
               >
-                Go To Home
+                Go To Login Page
               </Link>
             </div>
           </div>
