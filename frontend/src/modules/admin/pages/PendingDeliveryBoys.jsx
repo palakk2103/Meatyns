@@ -21,6 +21,7 @@ import { cn } from '@/lib/utils';
 import { motion, AnimatePresence } from 'framer-motion';
 import { toast } from 'sonner';
 import { adminApi } from '../services/adminApi';
+import { DELIVERY_DOCUMENTS } from "@shared/constants/deliveryDocuments";
 
 const PendingDeliveryBoys = () => {
     const [pendingRiders, setPendingRiders] = useState([]);
@@ -51,7 +52,7 @@ const PendingDeliveryBoys = () => {
                 appliedDate: new Date(r.createdAt).toLocaleDateString(),
                 location: r.currentArea || r.address || 'Unknown',
                 vehicle: r.vehicleNumber ? `${r.vehicleType} (${r.vehicleNumber})` : r.vehicleType,
-                documents: Object.keys(r.documents || {}).filter(key => r.documents[key]),
+                documents: DELIVERY_DOCUMENTS.filter(({ key }) => r.documents?.[key]),
                 documentUrls: r.documents || {},
                 aadharNumber: r.aadharNumber || 'Not provided',
                 panNumber: r.panNumber || 'Not provided',
@@ -245,7 +246,7 @@ return (
                                             <div className="flex gap-1">
                                                 {rider.documents.slice(0, 2).map((doc, i) => (
                                                     <div key={i} className="h-5 px-2 bg-slate-100 rounded-md text-[8px] font-bold text-slate-500 flex items-center">
-                                                        {doc}
+                                                        {doc.title}
                                                     </div>
                                                 ))}
                                                 {rider.documents.length > 2 && (
@@ -385,7 +386,7 @@ return (
                                 <h4 className="text-[10px] font-black text-slate-400 uppercase tracking-[0.2em]">Submitted Documents ({viewingRider.documents.length})</h4>
                                 <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                                     {viewingRider.documents.map((doc, idx) => {
-                                        const docUrl = viewingRider.documentUrls?.[doc];
+                                        const docUrl = viewingRider.documentUrls?.[doc.key];
                                         return (
                                             <a
                                                 key={idx}
@@ -400,17 +401,17 @@ return (
                                                 {docUrl ? (
                                                     <img
                                                         src={docUrl}
-                                                        alt={doc}
+                                                        alt={doc.title}
                                                         className="w-full h-full object-cover"
                                                     />
                                                 ) : (
                                                     <div className="absolute inset-0 flex flex-col items-center justify-center p-4">
                                                         <FileSearch className="h-8 w-8 text-slate-400 group-hover:text-primary transition-colors" />
-                                                        <p className="text-[9px] font-black text-slate-500 uppercase mt-2 text-center">{doc}</p>
+                                                        <p className="text-[9px] font-black text-slate-500 uppercase mt-2 text-center">{doc.title}</p>
                                                     </div>
                                                 )}
                                                 <div className="absolute inset-x-0 bottom-0 bg-slate-900/60 px-2 py-1 text-center">
-                                                    <p className="text-[9px] font-black text-white uppercase truncate">{doc}</p>
+                                                    <p className="text-[9px] font-black text-white uppercase truncate">{doc.title}</p>
                                                 </div>
                                             </a>
                                         );

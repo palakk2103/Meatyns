@@ -6,14 +6,10 @@ import { deliveryApi } from "../../services/deliveryApi";
 import Button from "@/shared/components/ui/Button";
 import Card from "@/shared/components/ui/Card";
 import { useAuth } from "@core/context/AuthContext";
+import { DELIVERY_DOCUMENTS } from "@shared/constants/deliveryDocuments";
 
 // Documents collected at signup. Admin can later reject one and ask for it again.
 const ACCEPTED_TYPES = "image/jpeg,image/png,image/webp,application/pdf";
-const DOCUMENT_TYPES = [
-  { key: "aadhar", title: "Aadhar Card" },
-  { key: "pan", title: "PAN Card" },
-  { key: "drivingLicense", title: "Driving License" },
-];
 
 const Documents = () => {
   const navigate = useNavigate();
@@ -49,7 +45,7 @@ const Documents = () => {
     }
   };
 
-  const docs = DOCUMENT_TYPES.map((doc) => ({
+  const docs = DELIVERY_DOCUMENTS.map((doc) => ({
     ...doc,
     url: user?.documents?.[doc.key] || "",
     review: user?.documentReviews?.[doc.key],

@@ -91,6 +91,9 @@ export const signupDelivery = async (req, res) => {
         let aadharUrl = delivery?.documents?.aadhar || "";
         let panUrl = delivery?.documents?.pan || "";
         let dlUrl = delivery?.documents?.drivingLicense || "";
+        let aadharBackUrl = delivery?.documents?.aadharBack || "";
+        let dlBackUrl = delivery?.documents?.drivingLicenseBack || "";
+        let bankPassbookUrl = delivery?.documents?.bankPassbook || "";
         let profileImageUrl = delivery?.profileImage || "";
 
         // Handle File Uploads via Multer
@@ -104,6 +107,12 @@ export const signupDelivery = async (req, res) => {
                     panUrl = await uploadToCloudinary(file.buffer, "delivery/documents");
                 } else if (file.fieldname === "dl") {
                     dlUrl = await uploadToCloudinary(file.buffer, "delivery/documents");
+                } else if (file.fieldname === "aadharBack") {
+                    aadharBackUrl = await uploadToCloudinary(file.buffer, "delivery/documents");
+                } else if (file.fieldname === "dlBack") {
+                    dlBackUrl = await uploadToCloudinary(file.buffer, "delivery/documents");
+                } else if (file.fieldname === "bankPassbook") {
+                    bankPassbookUrl = await uploadToCloudinary(file.buffer, "delivery/documents");
                 }
             }
         }
@@ -140,6 +149,9 @@ export const signupDelivery = async (req, res) => {
                 aadhar: aadharUrl,
                 pan: panUrl,
                 drivingLicense: dlUrl,
+                aadharBack: aadharBackUrl,
+                drivingLicenseBack: dlBackUrl,
+                bankPassbook: bankPassbookUrl,
             },
             isVerified: false,
             isOnline: false,

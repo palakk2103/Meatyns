@@ -5,9 +5,12 @@ import { uploadToCloudinary } from "./mediaService.js";
 import { detectImageType } from "./localImageStorage.js";
 
 export const DELIVERY_DOCUMENTS = Object.freeze({
-  aadhar: "Aadhar Card",
+  aadhar: "Aadhar Card (Front)",
+  aadharBack: "Aadhar Card (Back)",
   pan: "PAN Card",
-  drivingLicense: "Driving License",
+  drivingLicense: "Driving License (Front)",
+  drivingLicenseBack: "Driving License (Back)",
+  bankPassbook: "Bank Passbook",
 });
 
 function fail(statusCode, message) {

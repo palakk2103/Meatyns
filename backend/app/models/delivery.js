@@ -78,14 +78,21 @@ const deliverySchema = new mongoose.Schema(
 
         documentReviews: {
             aadhar: documentReviewSchema,
+            aadharBack: documentReviewSchema,
             pan: documentReviewSchema,
             drivingLicense: documentReviewSchema,
+            drivingLicenseBack: documentReviewSchema,
+            bankPassbook: documentReviewSchema,
         },
 
         documents: {
+            // aadhar and drivingLicense hold the front side.
             aadhar: { type: String },
+            aadharBack: { type: String },
             pan: { type: String },
             drivingLicense: { type: String },
+            drivingLicenseBack: { type: String },
+            bankPassbook: { type: String },
         },
 
         dob: {

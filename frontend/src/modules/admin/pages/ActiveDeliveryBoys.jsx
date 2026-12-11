@@ -24,15 +24,10 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { toast } from 'sonner';
 import Pagination from '@shared/components/ui/Pagination';
 import { adminApi } from '../services/adminApi';
-
-const RIDER_DOCUMENTS = [
-    { key: 'aadhar', title: 'Aadhar Card' },
-    { key: 'pan', title: 'PAN Card' },
-    { key: 'drivingLicense', title: 'Driving License' },
-];
+import { DELIVERY_DOCUMENTS } from "@shared/constants/deliveryDocuments";
 
 const hasDocumentToCheck = (rider) =>
-    RIDER_DOCUMENTS.some(({ key }) => rider.documentReviews?.[key]?.status === 'pending');
+    DELIVERY_DOCUMENTS.some(({ key }) => rider.documentReviews?.[key]?.status === 'pending');
 
 const EMPTY_FORM = { name: '', phone: '', vehicleType: 'bike', vehicleNumber: '', currentArea: '' };
 
@@ -478,7 +473,7 @@ return (
 
                             <div className="mt-8 space-y-3">
                                 <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Documents</p>
-                                {RIDER_DOCUMENTS.map(({ key, title }) => {
+                                {DELIVERY_DOCUMENTS.map(({ key, title }) => {
                                     const url = viewingRider.documents?.[key];
                                     const review = viewingRider.documentReviews?.[key];
                                     return (

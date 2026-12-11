@@ -26,6 +26,8 @@ import { deliveryApi } from "../services/deliveryApi";
 import { useAuth } from "@core/context/AuthContext";
 import { useSettings } from "@core/context/SettingsContext";
 import { toast } from "sonner";
+import { compressImage } from "@core/utils/imageCompression";
+import { DELIVERY_DOCUMENTS } from "@shared/constants/deliveryDocuments";
 
 const VEHICLE_TYPES = [
   { value: "bike", label: "Bike" },
@@ -92,9 +94,9 @@ const DeliveryAuth = () => {
   const [profileImagePreview, setProfileImagePreview] = useState("");
 
   // Document states
-  const [aadharFile, setAadharFile] = useState(null);
-  const [panFile, setPanFile] = useState(null);
-  const [dlFile, setDlFile] = useState(null);
+  const [docFiles, setDocFiles] = useState({});
+  const setDocFile = (key, file) => setDocFiles((files) => ({ ...files, [key]: file }));
+  const hasAllDocuments = DELIVERY_DOCUMENTS.every(({ key }) => docFiles[key]);
 
   // OTP state
   const [otp, setOtp] = useState(["", "", "", ""]);
@@ -199,9 +201,12 @@ const DeliveryAuth = () => {
         formData.append("panNumber", signupPanNumber);
 
         if (profileImageFile) formData.append("profileImage", profileImageFile);
-        if (aadharFile) formData.append("aadhar", aadharFile);
-        if (panFile) formData.append("pan", panFile);
-        if (dlFile) formData.append("dl", dlFile);
+        // Shrink large photos so six documents fit in one request.
+        for (const { key, field } of DELIVERY_DOCUMENTS) {
+          if (docFiles[key]) {
+            formData.append(field, await compressImage(docFiles[key], 1600, 1600, 0.85));
+          }
+        }
 
         const res = await deliveryApi.sendSignupOtp(formData);
         toast.success(res.data?.message || "OTP sent!");
@@ -339,9 +344,7 @@ const DeliveryAuth = () => {
     setSignupConfirmAccountNumber("");
     setSignupIfsc("");
     setSignupAccountHolder("");
-    setAadharFile(null);
-    setPanFile(null);
-    setDlFile(null);
+    setDocFiles({});
     setAgreed(false);
     setProfileImageFile(null);
     setProfileImagePreview("");
@@ -804,24 +807,18 @@ const DeliveryAuth = () => {
                           className="space-y-4"
                         >
                           <div className="space-y-3">
-                            {[
-                              { label: "Aadhar Card", state: aadharFile, setter: setAadharFile, id: "aadhar" },
-                              { label: "PAN Card", state: panFile, setter: setPanFile, id: "pan" },
-                              { label: "Driving License", state: dlFile, setter: setDlFile, id: "dl" },
-                            ].map((doc) => (
+                            {DELIVERY_DOCUMENTS.map(({ key, title }) => ({ id: key, label: title, state: docFiles[key] })).map((doc) => (
                               <div key={doc.id} className="relative">
                                 <input
                                   type="file"
                                   id={doc.id}
                                   className="hidden"
                                   accept={DOCUMENT_TYPES}
+                                  onClick={(e) => { e.target.value = ""; }}
                                   onChange={(e) => {
                                     const file = e.target.files[0];
                                     if (file && !isAllowedFile(e.target, DOCUMENT_TYPES)) return;
-                                    if (doc.id === "dl") setDlFile(file || null);
-                                    else if (doc.id === "pan") setPanFile(file || null);
-                                    else if (doc.id === "aadhar") setAadharFile(file || null);
-                                    else doc.setter(file);
+                                    setDocFile(doc.id, file || null);
                                   }}
                                 />
                                 <label
@@ -849,7 +846,7 @@ const DeliveryAuth = () => {
                                       type="button"
                                       onClick={(e) => {
                                         e.preventDefault();
-                                        doc.setter(null);
+                                        setDocFile(doc.id, null);
                                       }}
                                       className="p-1.5 hover:bg-brand-100 rounded-lg text-brand-600 transition-colors"
                                     >
@@ -875,7 +872,7 @@ const DeliveryAuth = () => {
                             </button>
                             <button
                               onClick={handleSendOtp}
-                              disabled={loading || !dlFile || !panFile || !aadharFile}
+                              disabled={loading || !hasAllDocuments}
                               className="flex-[2] py-4 bg-black text-white rounded-2xl text-sm font-black tracking-widest uppercase shadow-lg shadow-brand-200 hover:bg-brand-700 transition-all flex items-center justify-center gap-2 disabled:opacity-40 disabled:cursor-not-allowed"
                             >
                               {loading ? (
