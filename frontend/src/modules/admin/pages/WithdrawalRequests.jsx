@@ -173,14 +173,19 @@ const WithdrawalRequests = () => {
         }
     };
 
-    // Seller payout destination, shown so the admin knows where to transfer.
+    // Payout destination, shown so the admin knows where to transfer.
     const renderBankDetails = (request) => {
-        if (request?.userModel !== 'Seller') return null;
-        const bank = request.user?.bankDetails;
+        if (!request) return null;
+        const isSeller = request.userModel === 'Seller';
+        const requester = isSeller ? 'seller' : 'delivery partner';
+        // Sellers keep bank details in a sub-document, riders on the profile itself.
+        const bank = isSeller
+            ? request.user?.bankDetails
+            : { ...request.user, accountHolderName: request.user?.accountHolder };
         const hasBank = bank?.accountNumber && bank?.ifsc;
         return (
             <div className="text-left p-4 bg-slate-50 rounded-xl ring-1 ring-slate-100 space-y-2">
-                <p className="ds-label">Transfer to (seller bank account)</p>
+                <p className="ds-label">Transfer to ({requester} bank account)</p>
                 {hasBank ? (
                     <>
                         <p className="text-sm font-bold text-slate-900">{bank.accountHolderName || '—'}</p>
@@ -195,7 +200,7 @@ const WithdrawalRequests = () => {
                         {bank.bankName && <p className="text-xs font-semibold text-slate-500">{bank.bankName}</p>}
                     </>
                 ) : (
-                    <p className="text-xs font-bold text-rose-600">Seller has not added bank details. Contact the seller before paying.</p>
+                    <p className="text-xs font-bold text-rose-600">No bank details added. Contact the {requester} before paying.</p>
                 )}
             </div>
         );
@@ -531,7 +536,7 @@ const WithdrawalRequests = () => {
                                     placeholder="Enter after you have made the transfer"
                                     className="w-full px-4 py-3 bg-white ring-1 ring-slate-200 rounded-xl text-sm font-semibold outline-none focus:ring-2 focus:ring-brand-500/20"
                                 />
-                                <p className="text-[10px] font-semibold text-slate-400 mt-1">Approve only after the money has been sent. The seller is notified.</p>
+                                <p className="text-[10px] font-semibold text-slate-400 mt-1">Approve only after the money has been sent. The {actionModal.request.userModel === 'Seller' ? 'seller' : 'delivery partner'} is notified.</p>
                             </div>
                         ) : (
                             <div className="text-left">
@@ -544,7 +549,7 @@ const WithdrawalRequests = () => {
                                     placeholder="Why is this being rejected?"
                                     className="w-full px-4 py-3 bg-white ring-1 ring-slate-200 rounded-xl text-sm font-semibold outline-none focus:ring-2 focus:ring-rose-500/20"
                                 />
-                                <p className="text-[10px] font-semibold text-slate-400 mt-1">The amount is returned to the seller's wallet.</p>
+                                <p className="text-[10px] font-semibold text-slate-400 mt-1">{actionModal.request.userModel === 'Seller' ? "The amount is returned to the seller's wallet." : "The amount is returned to the delivery partner's available balance."}</p>
                             </div>
                         )}
                         <div className="space-y-3">

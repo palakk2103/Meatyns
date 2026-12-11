@@ -52,6 +52,20 @@ const deliverySchema = new mongoose.Schema(
             trim: true,
         },
 
+        // Identity numbers typed at signup. Hidden unless a query asks for them.
+        aadharNumber: {
+            type: String,
+            trim: true,
+            select: false,
+        },
+
+        panNumber: {
+            type: String,
+            trim: true,
+            uppercase: true,
+            select: false,
+        },
+
         documents: {
             aadhar: { type: String },
             pan: { type: String },

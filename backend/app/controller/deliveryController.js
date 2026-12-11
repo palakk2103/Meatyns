@@ -370,6 +370,12 @@ export const requestWithdrawal = async (req, res) => {
             return handleResponse(res, 400, `Insufficient balance. Available: ₹${availableBalance}`);
         }
 
+        // The admin pays by bank transfer, so there must be an account to pay into.
+        const rider = await Delivery.findById(deliveryBoyId).select("accountHolder accountNumber ifsc").lean();
+        if (!rider?.accountHolder || !rider?.accountNumber || !rider?.ifsc) {
+            return handleResponse(res, 400, "Please add your bank account details in Profile before requesting money");
+        }
+
         // 2. Create Withdrawal Transaction
         const withdrawal = await Transaction.create({
             user: deliveryBoyId,

@@ -181,7 +181,7 @@ const Notifications = () => {
                           {notification.title}
                         </h3>
                         <p className={`text-xs mb-2 leading-snug ${!notification.isRead ? "text-gray-900 font-medium" : "text-gray-500"}`}>
-                          {notification.message}
+                          {notification.message || notification.body}
                         </p>
                         <div className="flex items-center text-[10px] text-gray-400 font-bold uppercase tracking-wider mt-1">
                           <Clock size={10} className="mr-1" />

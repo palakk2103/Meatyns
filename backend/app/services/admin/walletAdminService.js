@@ -122,7 +122,7 @@ export async function getDeliveryWithdrawalsData({ page, limit, skip }) {
 
   const [transactions, total] = await Promise.all([
     Transaction.find(query)
-      .populate("user", "name phone")
+      .populate("user", "name phone accountHolder accountNumber ifsc")
       .sort({ createdAt: -1 })
       .skip(skip)
       .limit(limit)
@@ -145,23 +145,27 @@ function badRequest(message) {
   return error;
 }
 
-async function notifySellerWithdrawalOutcome(transaction, status, { reason, utr }) {
+async function notifyWithdrawalOutcome(transaction, status, { reason, utr }) {
   if (status !== "Settled" && status !== "Failed") return;
   try {
     const amount = Math.abs(transaction.amount || 0);
     const settled = status === "Settled";
+    const isRider = transaction.userModel === "Delivery";
+    const bankReference = utr ? ` Bank reference: ${utr}.` : "";
+    const returnedTo = isRider ? "available balance" : "wallet";
     await Notification.create({
       recipient: transaction.user?._id || transaction.user,
-      recipientModel: "Seller",
+      recipientModel: isRider ? "Delivery" : "Seller",
+      role: isRider ? "delivery" : "seller",
       title: settled ? "Withdrawal paid" : "Withdrawal rejected",
       message: settled
-        ? `Your withdrawal of ₹${amount} has been paid to your bank account. Bank reference: ${utr}.`
-        : `Your withdrawal of ₹${amount} was rejected${reason ? `: ${reason}` : ""}. The amount has been returned to your wallet.`,
+        ? `Your withdrawal of ₹${amount} has been paid to your bank account.${bankReference}`
+        : `Your withdrawal of ₹${amount} was rejected${reason ? `: ${reason}` : ""}. The amount has been returned to your ${returnedTo}.`,
       type: "payment",
       data: { transactionId: transaction._id, reference: transaction.reference, status },
     });
   } catch (error) {
-    console.warn("[Withdrawal] Seller notification failed:", error.message);
+    console.warn("[Withdrawal] Notification failed:", error.message);
   }
 }
 
@@ -186,6 +190,12 @@ export async function updateWithdrawalStatusById({ id, status, reason, utr }) {
     transaction.meta?.walletDebited === true;
 
   if (!walletBacked) {
+    const isRiderWithdrawal =
+      transaction.userModel === "Delivery" && transaction.type === "Withdrawal";
+    // A paid or rejected rider request must not be flipped (or notified) again.
+    if (isRiderWithdrawal && ["Settled", "Failed"].includes(transaction.status)) {
+      throw new Error("Withdrawal already finalized");
+    }
     transaction.status = status;
     if (cleanReason) {
       transaction.reason = cleanReason;
@@ -194,6 +204,9 @@ export async function updateWithdrawalStatusById({ id, status, reason, utr }) {
       transaction.meta = { ...(transaction.meta || {}), utr: cleanUtr };
     }
     await transaction.save();
+    if (isRiderWithdrawal) {
+      await notifyWithdrawalOutcome(transaction, status, { reason: cleanReason, utr: cleanUtr });
+    }
     return transaction;
   }
 
@@ -249,7 +262,7 @@ export async function updateWithdrawalStatusById({ id, status, reason, utr }) {
     await session.endSession();
   }
 
-  await notifySellerWithdrawalOutcome(transaction, status, {
+  await notifyWithdrawalOutcome(transaction, status, {
     reason: cleanReason,
     utr: cleanUtr,
   });

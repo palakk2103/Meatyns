@@ -87,6 +87,7 @@ const DeliveryAuth = () => {
   const [signupAadharNumber, setSignupAadharNumber] = useState("");
   const [signupAccountNumber, setSignupAccountNumber] = useState("");
   const [signupIfsc, setSignupIfsc] = useState("");
+  const [signupConfirmAccountNumber, setSignupConfirmAccountNumber] = useState("");
   const [signupAccountHolder, setSignupAccountHolder] = useState("");
   const [showVehicleDropdown, setShowVehicleDropdown] = useState(false);
   const [profileImageFile, setProfileImageFile] = useState(null);
@@ -245,6 +246,8 @@ const DeliveryAuth = () => {
         formData.append("accountHolder", signupAccountHolder);
         formData.append("accountNumber", signupAccountNumber);
         formData.append("ifsc", signupIfsc);
+        formData.append("aadharNumber", signupAadharNumber);
+        formData.append("panNumber", signupPanNumber);
 
         if (profileImageFile) formData.append("profileImage", profileImageFile);
         if (aadharFile) formData.append("aadhar", aadharFile);
@@ -384,6 +387,7 @@ const DeliveryAuth = () => {
     setSignupVehicleNumber("");
     setSignupDLNumber("");
     setSignupAccountNumber("");
+    setSignupConfirmAccountNumber("");
     setSignupIfsc("");
     setSignupAccountHolder("");
     setAadharFile(null);
@@ -780,6 +784,16 @@ const DeliveryAuth = () => {
                             />
                           </div>
                           <div className="space-y-1.5">
+                            <label className="text-xs font-black text-gray-400 uppercase tracking-widest ml-1">Confirm Account Number</label>
+                            <input
+                              type="text"
+                              value={signupConfirmAccountNumber}
+                              onChange={(e) => setSignupConfirmAccountNumber(e.target.value.replace(/\D/g, "").slice(0, 18))}
+                              className="w-full px-4 py-3.5 bg-gray-50 border border-gray-100 rounded-2xl text-sm font-bold text-gray-900 focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-400 transition-all"
+                              placeholder="Re-enter account number"
+                            />
+                          </div>
+                          <div className="space-y-1.5">
                             <label className="text-xs font-black text-gray-400 uppercase tracking-widest ml-1">IFSC Code</label>
                             <input
                               type="text"
@@ -807,8 +821,20 @@ const DeliveryAuth = () => {
                                   toast.error("Aadhar number must be 12 digits");
                                   return;
                                 }
-                                if (signupPanNumber.length !== 10) {
-                                  toast.error("PAN number must be 10 characters");
+                                if (!/^[A-Z]{5}\d{4}[A-Z]$/.test(signupPanNumber)) {
+                                  toast.error("Invalid PAN number (e.g. ABCDE1234F)");
+                                  return;
+                                }
+                                if (signupAccountNumber.length < 9) {
+                                  toast.error("Account number must be 9 to 18 digits");
+                                  return;
+                                }
+                                if (signupAccountNumber !== signupConfirmAccountNumber) {
+                                  toast.error("Account numbers do not match");
+                                  return;
+                                }
+                                if (!/^[A-Z]{4}0[A-Z0-9]{6}$/.test(signupIfsc)) {
+                                  toast.error("Invalid IFSC code (e.g. HDFC0001234)");
                                   return;
                                 }
                                 setSignupStep(4);

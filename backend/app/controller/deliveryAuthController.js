@@ -26,11 +26,27 @@ export const signupDelivery = async (req, res) => {
             name, phone, vehicleType,
             email, address, vehicleNumber,
             drivingLicenseNumber,
-            accountHolder, accountNumber, ifsc
+            accountHolder, accountNumber, ifsc,
+            aadharNumber, panNumber
         } = req.body;
 
         if (!name || !phone) {
             return handleResponse(res, 400, "Name and phone are required");
+        }
+
+        // A mistyped account would send the rider's payout elsewhere.
+        if (accountNumber && !/^\d{9,18}$/.test(String(accountNumber).trim())) {
+            return handleResponse(res, 400, "Account number must be 9 to 18 digits");
+        }
+        if (ifsc && !/^[A-Z]{4}0[A-Z0-9]{6}$/i.test(String(ifsc).trim())) {
+            return handleResponse(res, 400, "Invalid IFSC code (e.g. HDFC0001234)");
+        }
+
+        if (aadharNumber && !/^\d{12}$/.test(String(aadharNumber).trim())) {
+            return handleResponse(res, 400, "Aadhar number must be 12 digits");
+        }
+        if (panNumber && !/^[A-Z]{5}\d{4}[A-Z]$/i.test(String(panNumber).trim())) {
+            return handleResponse(res, 400, "Invalid PAN number (e.g. ABCDE1234F)");
         }
 
         let delivery = await Delivery.findOne({ phone });
@@ -107,6 +123,8 @@ export const signupDelivery = async (req, res) => {
             accountHolder,
             accountNumber,
             ifsc,
+            aadharNumber,
+            panNumber,
             profileImage: profileImageUrl,
             documents: {
                 aadhar: aadharUrl,

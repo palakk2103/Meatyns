@@ -41,6 +41,7 @@ export const getDeliveryPartners = async (req, res) => {
 
     const [deliveryPartners, total] = await Promise.all([
       Delivery.find(query)
+        .select("+aadharNumber +panNumber")
         .sort({ createdAt: -1 })
         .skip(skip)
         .limit(limit)

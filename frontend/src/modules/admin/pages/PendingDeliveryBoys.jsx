@@ -53,6 +53,8 @@ const PendingDeliveryBoys = () => {
                 vehicle: r.vehicleNumber ? `${r.vehicleType} (${r.vehicleNumber})` : r.vehicleType,
                 documents: Object.keys(r.documents || {}).filter(key => r.documents[key]),
                 documentUrls: r.documents || {},
+                aadharNumber: r.aadharNumber || 'Not provided',
+                panNumber: r.panNumber || 'Not provided',
                 status: r.isVerified ? 'approved' : 'pending_review',
                 experience: r.drivingLicenseNumber ? `DL: ${r.drivingLicenseNumber}` : 'Not Specified',
                 preferredArea: r.currentArea || r.address || 'Not Specified'
@@ -368,6 +370,14 @@ return (
                                             </div>
                                         </div>
                                     </div>
+                                </div>
+                            </div>
+
+                            <div className="space-y-4 mb-8">
+                                <h4 className="text-[10px] font-black text-slate-400 uppercase tracking-[0.2em]">Identity Numbers</h4>
+                                <div className="p-6 bg-slate-50 rounded-xl grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                    <p className="text-sm font-bold text-slate-900">Aadhar: <span className="font-mono">{viewingRider.aadharNumber}</span></p>
+                                    <p className="text-sm font-bold text-slate-900">PAN: <span className="font-mono">{viewingRider.panNumber}</span></p>
                                 </div>
                             </div>
 
