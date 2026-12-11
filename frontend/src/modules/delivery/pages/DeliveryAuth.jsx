@@ -35,6 +35,22 @@ const VEHICLE_TYPES = [
   { value: "cycle", label: "Cycle" },
 ];
 
+// Must match the types the backend can store (localImageStorage.js).
+const PHOTO_TYPES = "image/jpeg,image/png,image/webp";
+const DOCUMENT_TYPES = `${PHOTO_TYPES},application/pdf`;
+
+// `accept` is only a hint to the file picker, so the chosen file is checked too.
+const isAllowedFile = (input, allowed) => {
+  if (allowed.split(",").includes(input.files[0].type)) return true;
+  input.value = "";
+  toast.error(
+    allowed.includes("pdf")
+      ? "Please upload a JPG, PNG, WebP or PDF file"
+      : "Please upload a JPG, PNG or WebP image",
+  );
+  return false;
+};
+
 const slideVariants = {
   hidden: { opacity: 0, y: 10 },
   visible: { opacity: 1, y: 0, transition: { duration: 0.25 } },
@@ -513,13 +529,13 @@ const DeliveryAuth = () => {
                               </div>
                               <input
                                 type="file"
-                                accept="image/*"
+                                accept={PHOTO_TYPES}
                                 capture="user"
                                 id="profile-upload"
                                 className="hidden"
                                 onChange={(e) => {
                                   const file = e.target.files[0];
-                                  if (file) {
+                                  if (file && isAllowedFile(e.target, PHOTO_TYPES)) {
                                     setProfileImageFile(file);
                                     setProfileImagePreview(URL.createObjectURL(file));
                                   }
@@ -823,9 +839,10 @@ const DeliveryAuth = () => {
                                   type="file"
                                   id={doc.id}
                                   className="hidden"
-                                  accept="image/*"
+                                  accept={DOCUMENT_TYPES}
                                   onChange={(e) => {
                                     const file = e.target.files[0];
+                                    if (file && !isAllowedFile(e.target, DOCUMENT_TYPES)) return;
                                     if (doc.id === "dl") handleDLUpload(file);
                                     else if (doc.id === "pan") handlePanUpload(file);
                                     else if (doc.id === "aadhar") handleAadharUpload(file);

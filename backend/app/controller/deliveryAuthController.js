@@ -140,7 +140,7 @@ export const signupDelivery = async (req, res) => {
 
         return handleResponse(res, 200, "OTP sent successfully", responseData);
     } catch (error) {
-        return handleResponse(res, 500, error.message);
+        return handleResponse(res, error.statusCode || 500, error.message);
     }
 };
 

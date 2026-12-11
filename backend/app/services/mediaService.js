@@ -6,7 +6,6 @@ import {
   shouldStoreLocally,
   saveImageToLocal,
   isLocalStorageEnabled,
-  detectImageType,
 } from "./localImageStorage.js";
 
 function getMaxUploadBytes() {
@@ -496,13 +495,13 @@ async function deleteMedia(publicId, userId, userModel) {
 }
 
 async function uploadToCloudinary(fileBuffer, folder = "categories", options = {}) {
-  // STORAGE_PROVIDER=local routes validated images to server disk. Anything else
-  // (PDFs, KYC document folders) keeps using Cloudinary, so rollback = unset the flag.
-  if (shouldStoreLocally(fileBuffer)) {
-    return saveImageToLocal(fileBuffer, folder);
-  }
-  if (isLocalStorageEnabled() && isImageMimeType(options.mimeType) && !detectImageType(fileBuffer)) {
-    const err = new Error("Unsupported or corrupt image. Allowed: JPEG, PNG, WebP, GIF");
+  // STORAGE_PROVIDER=local saves validated images and PDFs to server disk. Any other file type
+  // is a bad upload, not a server config problem. Rollback = unset the flag.
+  if (isLocalStorageEnabled()) {
+    if (shouldStoreLocally(fileBuffer)) {
+      return saveImageToLocal(fileBuffer, folder);
+    }
+    const err = new Error("Unsupported file type. Please upload a JPG, PNG, WebP, GIF or PDF file");
     err.statusCode = 400;
     throw err;
   }

@@ -76,4 +76,12 @@ describe("local image storage", () => {
       uploadToCloudinary(Buffer.from("<svg><script>alert(1)</script></svg>"), "products", { mimeType: "image/svg+xml" }),
     ).rejects.toMatchObject({ statusCode: 400 });
   });
+
+  test("AVIF upload without a mimeType gets a file-type error, not a config error", async () => {
+    const AVIF = Buffer.concat([Buffer.from("\0\0\0\x1cftypavif", "latin1"), Buffer.alloc(32)]);
+    await expect(uploadToCloudinary(AVIF, "delivery/documents")).rejects.toMatchObject({
+      statusCode: 400,
+      message: expect.stringContaining("Unsupported file type"),
+    });
+  });
 });
