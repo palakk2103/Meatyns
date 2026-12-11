@@ -370,12 +370,14 @@ const WithdrawalRequests = () => {
                                                     <>
                                                         <button
                                                             onClick={() => handleAction('approve', req)}
-                                                            className="p-2 bg-brand-50 text-brand-600 rounded-xl hover:bg-black  hover:text-white transition-all active:scale-90"
+                                                            title="Approve"
+                                                            className="p-2 bg-emerald-50 text-emerald-600 rounded-xl hover:bg-emerald-600 hover:text-white transition-all active:scale-90"
                                                         >
                                                             <CheckCircle className="h-4 w-4" />
                                                         </button>
                                                         <button
                                                             onClick={() => handleAction('reject', req)}
+                                                            title="Reject"
                                                             className="p-2 bg-rose-50 text-rose-600 rounded-xl hover:bg-rose-600 hover:text-white transition-all active:scale-90"
                                                         >
                                                             <XCircle className="h-4 w-4" />
@@ -384,7 +386,8 @@ const WithdrawalRequests = () => {
                                                 )}
                                                 <button
                                                     onClick={() => setSelectedRequest(req)}
-                                                    className="p-2 bg-slate-50 text-slate-400 rounded-xl hover:bg-slate-900 hover:text-white transition-all active:scale-90"
+                                                    title="View details"
+                                                    className="p-2 bg-slate-900 text-white rounded-xl hover:bg-slate-700 transition-all active:scale-90"
                                                 >
                                                     <Eye className="h-4 w-4" />
                                                 </button>
