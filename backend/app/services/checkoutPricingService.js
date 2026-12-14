@@ -438,6 +438,30 @@ function applyWalletAllocationToSellerBreakdowns(
   });
 }
 
+// TEMPORARY (payment testing): a cart made up only of ₹1 products pays no
+// delivery charge. Any costlier item in the cart brings the normal charge back.
+// Remove this, and its use below, once the online payment test is done.
+const PAYMENT_TEST_MAX_UNIT_PRICE = 1;
+
+function isPaymentTestCart(hydratedItems = []) {
+  return hydratedItems.every((item) => {
+    const price = Number(item?.price);
+    return price > 0 && price <= PAYMENT_TEST_MAX_UNIT_PRICE;
+  });
+}
+
+function waiveDeliveryFeeForPaymentTest(sellerBreakdownEntries = []) {
+  for (const { breakdown } of sellerBreakdownEntries) {
+    const fee = round2(Number(breakdown.deliveryFeeCharged || 0));
+    breakdown.deliveryFeeCharged = 0;
+    breakdown.grossTotal = round2(Number(breakdown.grossTotal || 0) - fee);
+    breakdown.grandTotal = round2(Number(breakdown.grandTotal || 0) - fee);
+    breakdown.payableAmount = breakdown.grandTotal;
+    breakdown.platformLogisticsMargin = round2(Number(breakdown.platformLogisticsMargin || 0) - fee);
+    breakdown.platformTotalEarning = round2(Number(breakdown.platformTotalEarning || 0) - fee);
+  }
+}
+
 /**
  * Third-party city: charge the partner's quote instead of our km / slab fee.
  * No rider of ours delivers, so there is no rider pay; the partner's fare is
@@ -589,6 +613,7 @@ export async function buildCheckoutPricingSnapshot({
     }
   }
   const sellerBreakdownEntries = [];
+  const isPaymentTest = isPaymentTestCart(hydratedItems);
 
   const globalHandling = await computeGlobalHandlingFeeForCheckout(hydratedItems, { session });
 
@@ -618,7 +643,7 @@ export async function buildCheckoutPricingSnapshot({
     const sellerShopName = typeof distanceResult === "object" ? distanceResult.shopName : null;
     const sellerShopLocation = typeof distanceResult === "object" ? distanceResult.shopLocation : null;
 
-    if (zone?.minOrderValue != null && totalSubtotal < Number(zone.minOrderValue)) {
+    if (!isPaymentTest && zone?.minOrderValue != null && totalSubtotal < Number(zone.minOrderValue)) {
       const err = new Error(
         `Minimum order value for ${zone.name} is ₹${zone.minOrderValue}. Please add more items to proceed.`
       );
@@ -683,6 +708,7 @@ export async function buildCheckoutPricingSnapshot({
       keepCitySlabFees: false,
     });
   }
+  if (isPaymentTest) waiveDeliveryFeeForPaymentTest(sellerBreakdownEntries);
   // No tip on third-party orders: there is no rider of ours to receive it.
   const ownEntries = sellerBreakdownEntries.filter((entry) => !entry.thirdParty);
   if (ownEntries.length) allocateCheckoutTipToSellerBreakdowns(ownEntries, tipAmount);
