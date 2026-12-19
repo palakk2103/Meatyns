@@ -353,6 +353,9 @@ export const toggleStoreStatus = async (req, res) => {
     seller.isManualOverride = true;
 
     await seller.save();
+    // Customers get the cached product list (with each store's open status),
+    // so drop it or a closed store keeps looking open for up to 5 minutes.
+    await dropProductListCache();
     const isStoreOpen = getSellerCurrentOpenStatus(seller);
 
     return handleResponse(
