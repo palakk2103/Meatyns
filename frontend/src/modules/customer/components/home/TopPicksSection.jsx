@@ -70,7 +70,20 @@ const TopPicksSection = ({ products = [], title = "Top Picks for You", icon = "â
     if (curated) {
       // Pre-filtered list (e.g. Eggs): show as-is, one card per product name, real prices only
       const seen = new Set();
-      return (products || [])
+      // The same product exists once per seller. Keep the copy from an open
+      // store (and buyable) so one closed seller doesn't mark it "Store Closed".
+      const rank = (p) => {
+        const closed = p?.isStoreOpen === false || p?.sellerId?.isStoreOpen === false;
+        return (closed ? 2 : 0) + (isProductBuyable(p) ? 0 : 1);
+      };
+      const best = new Map();
+      for (const p of products || []) {
+        const key = String(p.name || "").toLowerCase();
+        if (key && (!best.has(key) || rank(p) < rank(best.get(key)))) best.set(key, p);
+      }
+      // Keep the original card order; swap in the best copy per name.
+      const ordered = (products || []).map((p) => best.get(String(p.name || "").toLowerCase()) || p);
+      return ordered
         .reduce((acc, p) => {
           const key = String(p.name || "").toLowerCase();
           if (!key || seen.has(key)) return acc;
