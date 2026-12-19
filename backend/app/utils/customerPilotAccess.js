@@ -6,8 +6,8 @@
  * Every other number is refused before any OTP/SMS is sent and is shown
  * PILOT_ACCESS_MESSAGE instead. Seller, admin and delivery are NOT affected.
  *
- * The lock is OFF by default. To turn it on: see CUSTOMER_PILOT_ACCESS_README.md
- * at the repo root. Short version: set CUSTOMER_PILOT_MODE=on in backend env
+ * How to switch back to normal (everyone can log in): see CUSTOMER_PILOT_ACCESS_README.md
+ * at the repo root. Short version: set CUSTOMER_PILOT_MODE=off in backend env
  * and restart the backend.
  */
 import Customer from "../models/customer.js";
@@ -31,11 +31,14 @@ export const PILOT_ACCESS_TITLE = "We're launching soon!";
 export const PILOT_ACCESS_MESSAGE =
   "Thank you for your interest in Meatyns! We're not live yet. Our app is currently in development and testing, so login and ordering are open only to our test team for now. We'll be launching very soon, please check back shortly.";
 
-/** OFF by default (app open to everyone). Set CUSTOMER_PILOT_MODE=on (or true/1/yes) to lock it to the allow-list. */
+/** ON by default. Set CUSTOMER_PILOT_MODE=off (or false/0) to open the app to everyone. */
 export function isCustomerPilotModeOn() {
   const raw = process.env.CUSTOMER_PILOT_MODE;
-  if (raw == null || String(raw).trim() === "") return false;
-  return ["on", "true", "1", "yes"].includes(String(raw).trim().toLowerCase());
+  if (raw == null || String(raw).trim() === "") {
+    // Unit tests exercise the normal flow unless they opt in explicitly.
+    return process.env.NODE_ENV !== "test";
+  }
+  return !["off", "false", "0", "no"].includes(String(raw).trim().toLowerCase());
 }
 
 function allowedPhoneSet() {
