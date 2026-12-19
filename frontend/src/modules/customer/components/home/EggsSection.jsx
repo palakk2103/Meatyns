@@ -14,7 +14,7 @@ const EggsSection = ({ categories = [] }) => {
     if (!headerId) return undefined;
     let cancelled = false;
     customerApi
-      .getProducts({ headerId, limit: 20 })
+      .getProducts({ headerId, limit: 100 })
       .then((res) => {
         const raw = res?.data?.result;
         const list = Array.isArray(res?.data?.results)
