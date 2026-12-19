@@ -1,13 +1,11 @@
 # Customer App: Test-Numbers-Only Mode (Pilot Lock)
 
-**Status: OFF by default** (app is open to everyone since launch, 2026-12-19). The lock was first used from 2026-11-18 to launch.
-
-The lock only applies when `CUSTOMER_PILOT_MODE=on` is set in the backend environment. The sections below describe what happens **while it is on**.
+**Status: ON** (first used from 2026-11-18, re-enabled 2026-12-19)
 
 While this mode is on, the **customer app** (website and mobile app) works only for the
 phone numbers on the allow-list. **Seller, Admin and Delivery apps are not affected.**
 
-## What happens while the lock is ON
+## What happens right now
 
 | | Allowed (test) numbers | Every other number |
 |---|---|---|
@@ -27,7 +25,7 @@ Message shown to blocked customers:
 
 Customers can still open the app and browse products; they just can't log in or order.
 
-## Numbers allowed while the lock is ON
+## Numbers allowed right now
 
 | Number | OTP |
 |---|---|
@@ -62,21 +60,18 @@ Write plain 10-digit numbers; `+91` is added automatically.
 Note: `8770620342` is also the fixed-OTP test number (OTP `1234`, no SMS). Other allowed
 numbers get a real SMS OTP, just like normal.
 
-## Normal mode (everyone can log in and order)
-
-This is the default. Nothing needs to be set. (Setting `CUSTOMER_PILOT_MODE=off` also works.)
-
-## Turn the lock ON again
+## Go back to normal (everyone can log in and order)
 
 Set this in the backend environment and restart the backend:
 
 ```
-CUSTOMER_PILOT_MODE=on
+CUSTOMER_PILOT_MODE=off
 ```
 
-Warning: on a live backend this logs out every customer not on the allow-list and blocks their
-orders. Prefer using it on a staging/test backend. No frontend change or app rebuild is needed:
-the popup only appears when the backend blocks a number.
+That's it. No frontend change or app rebuild is needed: the popup only appears when the backend
+blocks a number. To turn the lock on again, remove that line (or set `CUSTOMER_PILOT_MODE=on`).
+
+After launch, the lock code can be deleted entirely if you no longer need it (see "Where the code is").
 
 ## Where the code is
 
