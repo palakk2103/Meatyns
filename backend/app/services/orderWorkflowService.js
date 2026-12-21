@@ -1019,7 +1019,7 @@ export async function customerCancelV2(customerId, orderId, reason) {
     String(order.paymentMode || "").toUpperCase() === "ONLINE" &&
     !["CAPTURED", "PAID", "SUCCESS"].includes(String(order.paymentStatus || "").toUpperCase());
   // Customer may cancel until the rider picks the order up, but only inside the
-  // cancel window (default 5 min) — whether or not the seller already accepted.
+  // cancel window (default 2 min) — whether or not the seller already accepted.
   const withinWindowStatuses = [
     WORKFLOW_STATUS.SELLER_PENDING,
     WORKFLOW_STATUS.SELLER_ACCEPTED,

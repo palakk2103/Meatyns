@@ -16,6 +16,7 @@ import {
   HiOutlineClock,
   HiOutlineArrowPath,
   HiOutlineDocumentText,
+  HiOutlineArrowTopRightOnSquare,
 } from "react-icons/hi2";
 import { cn } from "@/lib/utils";
 import { motion, AnimatePresence } from "framer-motion";
@@ -804,6 +805,60 @@ const ActiveSellers = () => {
                         {currency(selectedSeller.avgOrderValue)}
                       </p>
                     </div>
+                  </div>
+
+                  {/* Registration Documents */}
+                  <div className="mt-6">
+                    <p className="text-[10px] font-black text-slate-400 uppercase tracking-[0.2em] mb-3">
+                      Registration Documents
+                    </p>
+                    {Array.isArray(selectedSeller.documentFiles) &&
+                    selectedSeller.documentFiles.length > 0 ? (
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        {selectedSeller.documentFiles.map((doc) => (
+                          <div
+                            key={doc.key}
+                            className="p-3.5 rounded-2xl border border-slate-100 bg-slate-50/70 flex items-center justify-between gap-3"
+                          >
+                            <div className="flex items-center gap-3 min-w-0">
+                              <div className="h-9 w-9 rounded-xl bg-white flex items-center justify-center shadow-xs shrink-0">
+                                <HiOutlineDocumentText className="h-4 w-4 text-brand-500" />
+                              </div>
+                              <div className="min-w-0">
+                                <p className="text-xs font-bold text-slate-800 truncate">
+                                  {doc.label}
+                                </p>
+                                <p className="text-[9px] font-bold uppercase tracking-wider text-slate-400">
+                                  {doc.isViewable
+                                    ? doc.fileType === "pdf"
+                                      ? "PDF Document"
+                                      : "Image Document"
+                                    : "Link unavailable"}
+                                </p>
+                              </div>
+                            </div>
+                            {doc.isViewable && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  window.open(doc.url, "_blank", "noopener,noreferrer")
+                                }
+                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-900 text-white text-[10px] font-bold uppercase tracking-wider hover:bg-slate-800 transition-colors shrink-0 cursor-pointer"
+                              >
+                                <HiOutlineArrowTopRightOnSquare className="h-3.5 w-3.5" />
+                                View
+                              </button>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    ) : (
+                      <div className="p-4 rounded-2xl border border-dashed border-slate-200 bg-slate-50 text-center">
+                        <p className="text-xs font-semibold text-slate-500">
+                          No registration documents uploaded yet.
+                        </p>
+                      </div>
+                    )}
                   </div>
 
                   <div className="mt-6 flex items-center justify-end gap-3">

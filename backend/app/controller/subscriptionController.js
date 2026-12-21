@@ -63,7 +63,12 @@ export const createNewSubscription = async (req, res) => {
   try {
     const customerId = req.user.id;
     const payload = req.body || {};
-    await assertPilotAllowedCustomer(customerId);
+    await assertPilotAllowedCustomer(customerId, {
+      lat: payload.deliveryAddress?.location?.lat,
+      lng: payload.deliveryAddress?.location?.lng,
+      city: payload.deliveryAddress?.city,
+      requireLocation: true,
+    });
     const subscription = await createSubscription({
       customerId,
       ...payload,

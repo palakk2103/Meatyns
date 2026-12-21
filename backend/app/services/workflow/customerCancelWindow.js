@@ -7,7 +7,7 @@
  * which both placement and post-payment flows set at the moment the order
  * enters SELLER_PENDING. Falls back to `createdAt`.
  */
-const DEFAULT_WINDOW_MS = 5 * 60 * 1000;
+const DEFAULT_WINDOW_MS = 2 * 60 * 1000;
 
 export function getCustomerCancelWindowMs() {
   const n = Number(process.env.CUSTOMER_CANCEL_WINDOW_MS);

@@ -276,7 +276,7 @@ return (
         {/* Application Review Modal */}
         <AnimatePresence>
             {viewingRider && (
-                <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 lg:p-8">
+                <div className="fixed inset-0 z-[150] flex items-center justify-center p-4 lg:p-6">
                     <motion.div
                         initial={{ opacity: 0 }}
                         animate={{ opacity: 1 }}
@@ -288,21 +288,23 @@ return (
                         initial={{ opacity: 0, scale: 0.9, y: 30 }}
                         animate={{ opacity: 1, scale: 1, y: 0 }}
                         exit={{ opacity: 0, scale: 0.9, y: 30 }}
-                        className="w-full max-w-5xl relative z-10 bg-white rounded-[48px] shadow-3xl overflow-hidden flex flex-col lg:flex-row"
+                        className="w-full max-w-5xl max-h-[90vh] relative z-10 bg-white rounded-3xl shadow-3xl overflow-hidden flex flex-col lg:flex-row"
                     >
                         {/* Left: Applicant Profile Info */}
-                        <div className="lg:w-80 bg-slate-50 p-5 border-r border-slate-100">
-                            <div className="text-center mb-10">
+                        <div className="lg:w-72 shrink-0 bg-slate-50 p-5 border-b lg:border-b-0 lg:border-r border-slate-100 overflow-y-auto">
+                            <div className="flex lg:flex-col items-center lg:text-center gap-4 lg:gap-0 mb-6 lg:mb-8">
                                 <img 
                                    src={viewingRider.avatar && !viewingRider.avatar.includes('emoji') && !viewingRider.avatar.includes('avatar') ? viewingRider.avatar : "https://cdn-icons-png.flaticon.com/512/149/149071.png"} 
                                    alt="" 
-                                   className="h-24 w-24 rounded-2xl bg-white shadow-xl object-cover ring-4 ring-white" 
+                                   className="h-16 w-16 lg:h-24 lg:w-24 rounded-2xl bg-white shadow-xl object-cover ring-4 ring-white lg:mx-auto lg:mb-3" 
                                 />
-                                <h3 className="ds-h2">{viewingRider.name}</h3>
-                                <p className="ds-label text-primary mt-1">Applicant Node</p>
+                                <div>
+                                    <h3 className="ds-h2">{viewingRider.name}</h3>
+                                    <p className="ds-label text-primary mt-1">Applicant Node</p>
+                                </div>
                             </div>
 
-                            <div className="space-y-6">
+                            <div className="space-y-5">
                                 <div className="space-y-1">
                                     <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Preferred Area</p>
                                     <div className="flex items-center gap-2 text-slate-700">
@@ -328,18 +330,19 @@ return (
                         </div>
 
                         {/* Right: Document & Action Section */}
-                        <div className="flex-1 p-5 lg:p-14 bg-white">
-                            <div className="flex justify-between items-start mb-10">
-                                <div>
-                                    <h2 className="ds-h1">Vetting Protocol</h2>
-                                    <p className="ds-description mt-1">Check submitted legal documents for platform entry.</p>
+                        <div className="flex-1 flex flex-col min-h-0 bg-white">
+                            <div className="flex-1 overflow-y-auto p-5 lg:p-8">
+                                <div className="flex justify-between items-start mb-6">
+                                    <div>
+                                        <h2 className="ds-h1">Vetting Protocol</h2>
+                                        <p className="ds-description mt-1">Check submitted legal documents for platform entry.</p>
+                                    </div>
+                                    <button onClick={() => setViewingRider(null)} className="p-2.5 hover:bg-slate-50 rounded-2xl transition-all">
+                                        <X className="h-6 w-6 text-slate-400" />
+                                    </button>
                                 </div>
-                                <button onClick={() => setViewingRider(null)} className="p-3 hover:bg-slate-50 rounded-2xl transition-all">
-                                    <X className="h-6 w-6 text-slate-400" />
-                                </button>
-                            </div>
 
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-12">
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
                                 <div className="space-y-4">
                                     <h4 className="text-[10px] font-black text-slate-400 uppercase tracking-[0.2em]">Contact Records</h4>
                                     <div className="p-6 bg-slate-50 rounded-xl space-y-4">
@@ -374,15 +377,15 @@ return (
                                 </div>
                             </div>
 
-                            <div className="space-y-4 mb-8">
+                            <div className="space-y-4 mb-6">
                                 <h4 className="text-[10px] font-black text-slate-400 uppercase tracking-[0.2em]">Identity Numbers</h4>
-                                <div className="p-6 bg-slate-50 rounded-xl grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                <div className="p-5 bg-slate-50 rounded-xl grid grid-cols-1 sm:grid-cols-2 gap-4">
                                     <p className="text-sm font-bold text-slate-900">Aadhar: <span className="font-mono">{viewingRider.aadharNumber}</span></p>
                                     <p className="text-sm font-bold text-slate-900">PAN: <span className="font-mono">{viewingRider.panNumber}</span></p>
                                 </div>
                             </div>
 
-                            <div className="space-y-4 mb-14">
+                            <div className="space-y-4">
                                 <h4 className="text-[10px] font-black text-slate-400 uppercase tracking-[0.2em]">Submitted Documents ({viewingRider.documents.length})</h4>
                                 <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                                     {viewingRider.documents.map((doc, idx) => {
@@ -418,12 +421,13 @@ return (
                                     })}
                                 </div>
                             </div>
+                        </div>
 
-                            <div className="flex flex-col sm:flex-row gap-4">
+                            <div className="shrink-0 px-5 py-4 lg:px-8 border-t border-slate-100 bg-white flex flex-col sm:flex-row gap-3">
                                 <button
                                     disabled={isProcessing}
                                     onClick={() => handleApprove(viewingRider.id)}
-                                    className="flex-1 py-5 bg-slate-900 text-white rounded-xl font-black text-xs uppercase tracking-widest shadow-2xl active:scale-95 transition-all flex items-center justify-center gap-3 disabled:opacity-50"
+                                    className="flex-1 py-4 bg-slate-900 text-white rounded-xl font-black text-xs uppercase tracking-widest shadow-2xl active:scale-95 transition-all flex items-center justify-center gap-3 disabled:opacity-50"
                                 >
                                     {isProcessing ? (
                                         <>
@@ -439,7 +443,7 @@ return (
                                 </button>
                                 <button
                                     onClick={() => handleReject(viewingRider.id)}
-                                    className="py-5 px-5 bg-rose-50 text-rose-600 rounded-xl font-black text-xs uppercase tracking-widest hover:bg-rose-100 transition-all active:scale-95"
+                                    className="py-4 px-5 bg-rose-50 text-rose-600 rounded-xl font-black text-xs uppercase tracking-widest hover:bg-rose-100 transition-all active:scale-95"
                                 >
                                     REJECT APPLICATION
                                 </button>

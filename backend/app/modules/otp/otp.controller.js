@@ -10,6 +10,9 @@ const sendOtpSchema = Joi.object({
   purpose: Joi.string()
     .valid("LOGIN", "SIGNUP", "PASSWORD_RESET")
     .required(),
+  lat: Joi.number().min(-90).max(90).optional(),
+  lng: Joi.number().min(-180).max(180).optional(),
+  city: Joi.string().trim().max(120).allow("").optional(),
 });
 
 const verifyOtpSchema = Joi.object({
@@ -21,6 +24,9 @@ const verifyOtpSchema = Joi.object({
   purpose: Joi.string()
     .valid("LOGIN", "SIGNUP", "PASSWORD_RESET")
     .required(),
+  lat: Joi.number().min(-90).max(90).optional(),
+  lng: Joi.number().min(-180).max(180).optional(),
+  city: Joi.string().trim().max(120).allow("").optional(),
 });
 
 function validateSchema(schema, payload) {

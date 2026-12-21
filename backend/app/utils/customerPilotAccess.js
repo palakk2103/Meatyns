@@ -1,22 +1,25 @@
 /**
- * CUSTOMER PILOT ACCESS (temporary testing lock for the customer app only).
+ * CUSTOMER PILOT ACCESS (city-based launch & testing lock for the customer app).
  *
- * While pilot mode is ON, only the phone numbers below can log in to the
- * customer app (website + mobile app), receive an OTP, or place orders.
- * Every other number is refused before any OTP/SMS is sent and is shown
- * PILOT_ACCESS_MESSAGE instead. Seller, admin and delivery are NOT affected.
+ * While pilot mode is ON:
+ * - Phone numbers in PILOT_PHONES / CUSTOMER_PILOT_PHONES can ALWAYS log in,
+ *   browse, and order from ANY city (even non-live cities like Kolhapur).
+ * - Other customers are allowed ONLY when their location / serving outlet is
+ *   in a live city (CUSTOMER_LIVE_CITIES, defaulting to "pune").
+ * - Customers in non-live cities (e.g. Kolhapur) are shown PILOT_ACCESS_MESSAGE
+ *   ("We're launching soon!"). Seller, admin and delivery are NOT affected.
  *
- * How to switch back to normal (everyone can log in): see CUSTOMER_PILOT_ACCESS_README.md
- * at the repo root. Short version: set CUSTOMER_PILOT_MODE=off in backend env
- * and restart the backend.
+ * How to switch back to normal (open to all cities): set CUSTOMER_PILOT_MODE=off
+ * (or CUSTOMER_LIVE_CITIES=*) in backend env and restart the backend.
  */
 import Customer from "../models/customer.js";
+import Seller from "../models/seller.js";
+import { resolveSelectedSellerForCustomer } from "../services/customerVisibilityService.js";
 import { normalizePhoneNumber } from "./phone.js";
 
 // ---------------------------------------------------------------------------
-// ALLOWED CUSTOMER NUMBERS. Add/remove 10-digit numbers here.
-// More numbers can also be added without a code change through the backend
-// env var CUSTOMER_PILOT_PHONES (comma separated); both lists are merged.
+// ALLOWED TEST NUMBERS (always allowed in every city). Add/remove 10-digit
+// numbers here or via env var CUSTOMER_PILOT_PHONES (comma separated).
 // ---------------------------------------------------------------------------
 const PILOT_PHONES = [
   "8770620342",
@@ -26,10 +29,14 @@ const PILOT_PHONES = [
   "9011571573",
 ];
 
+// Cities where the customer app is live for everyone (within seller radius).
+// Override via env var CUSTOMER_LIVE_CITIES (comma separated, or "*" for all).
+const DEFAULT_LIVE_CITIES = ["pune"];
+
 export const PILOT_ACCESS_CODE = "PILOT_ACCESS_ONLY";
 export const PILOT_ACCESS_TITLE = "We're launching soon!";
 export const PILOT_ACCESS_MESSAGE =
-  "Thank you for your interest in Meatyns! We're not live yet. Our app is currently in development and testing, so login and ordering are open only to our test team for now. We'll be launching very soon, please check back shortly.";
+  "Thank you for your interest in Meatyns! We're not live in your city yet. We're launching very soon, please check back shortly.";
 
 /** ON by default. Set CUSTOMER_PILOT_MODE=off (or false/0) to open the app to everyone. */
 export function isCustomerPilotModeOn() {
@@ -39,6 +46,31 @@ export function isCustomerPilotModeOn() {
     return process.env.NODE_ENV !== "test";
   }
   return !["off", "false", "0", "no"].includes(String(raw).trim().toLowerCase());
+}
+
+export function normalizePilotCity(value) {
+  return String(value ?? "").trim().toLowerCase();
+}
+
+function liveCitySet() {
+  const raw = process.env.CUSTOMER_LIVE_CITIES;
+  const list =
+    raw == null || String(raw).trim() === ""
+      ? DEFAULT_LIVE_CITIES
+      : String(raw)
+          .split(",")
+          .map((c) => c.trim())
+          .filter(Boolean);
+  return new Set(list.map(normalizePilotCity).filter(Boolean));
+}
+
+/** True when pilot mode is off, or `city` is in the live-cities list. */
+export function isCityLive(city) {
+  if (!isCustomerPilotModeOn()) return true;
+  const cities = liveCitySet();
+  if (cities.has("*") || cities.has("all")) return true;
+  const normalized = normalizePilotCity(city);
+  return Boolean(normalized) && cities.has(normalized);
 }
 
 function allowedPhoneSet() {
@@ -51,7 +83,7 @@ function allowedPhoneSet() {
   );
 }
 
-/** True when pilot mode is off, or the phone is on the allow-list. */
+/** True when pilot mode is off, or the phone is on the test allow-list. */
 export function isPilotAllowedPhone(rawPhone) {
   if (!isCustomerPilotModeOn()) return true;
   const phone = normalizePhoneNumber(rawPhone);
@@ -66,30 +98,112 @@ export function createPilotAccessError() {
   return err;
 }
 
-/** Throws a 403 pilot error unless the phone may use the customer app. */
+/** Throws a 403 pilot error unless the phone is on the test allow-list (or pilot is off). */
 export function assertPilotAllowedPhone(rawPhone) {
   if (!isPilotAllowedPhone(rawPhone)) throw createPilotAccessError();
 }
 
 /**
- * Same check for an existing customer account (email/password/session/order paths).
- * `allowNonCustomer`: when the id is not a customer at all (e.g. an admin placing
- * an order) let it through, so admin/seller/delivery flows stay untouched.
+ * Resolves whether (lat, lng, city) is in a live city.
+ * Checks the serving outlet's city first (respecting seller serviceRadius),
+ * then falls back to the provided `city` string when no outlet covers the point.
  */
-export async function assertPilotAllowedCustomer(customerOrId, { allowNonCustomer = false } = {}) {
+export async function isLocationInLiveCity({ lat, lng, city } = {}) {
+  if (!isCustomerPilotModeOn()) return true;
+  const cities = liveCitySet();
+  if (cities.has("*") || cities.has("all")) return true;
+
+  const numLat = Number(lat);
+  const numLng = Number(lng);
+  const hasCoords =
+    lat !== undefined &&
+    lat !== null &&
+    lat !== "" &&
+    lng !== undefined &&
+    lng !== null &&
+    lng !== "" &&
+    Number.isFinite(numLat) &&
+    Number.isFinite(numLng);
+
+  if (hasCoords) {
+    const selected = await resolveSelectedSellerForCustomer(numLat, numLng);
+    if (selected?.sellerId) {
+      const seller = await Seller.findById(selected.sellerId).select("city").lean();
+      return isCityLive(seller?.city);
+    }
+  }
+
+  if (city) {
+    return isCityLive(city);
+  }
+
+  return false;
+}
+
+/**
+ * Location-aware pilot check for auth/OTP flows.
+ * Test numbers (PILOT_PHONES) always pass; all other numbers pass only if
+ * their location/city is live (e.g. Pune).
+ */
+export async function assertPilotAllowedAccess({ phone, lat, lng, city } = {}) {
+  if (!isCustomerPilotModeOn()) return;
+  if (phone && isPilotAllowedPhone(phone)) return;
+  const live = await isLocationInLiveCity({ lat, lng, city });
+  if (!live) throw createPilotAccessError();
+}
+
+/**
+ * Check for an existing customer account (email/password/session/order/subscription paths).
+ * - `allowNonCustomer`: lets admin/seller/delivery accounts through.
+ * - When `lat`/`lng`/`city` are supplied (e.g. order placement), enforces live-city
+ *   for non-test numbers.
+ * - When no location is supplied (e.g. session refresh), allows if the phone is on
+ *   the test list OR if the account has no blocking non-live city restriction
+ *   (so Pune customers aren't logged out on refresh before saving an address).
+ */
+export async function assertPilotAllowedCustomer(
+  customerOrId,
+  { allowNonCustomer = false, lat, lng, city, allowWithoutLocation = false } = {},
+) {
   if (!isCustomerPilotModeOn()) return;
   let customer = customerOrId;
   if (!customer || typeof customer !== "object" || !("phone" in customer)) {
-    customer = customerOrId ? await Customer.findById(customerOrId).select("phone").lean() : null;
+    customer = customerOrId
+      ? await Customer.findById(customerOrId).select("phone addresses").lean()
+      : null;
   }
   if (!customer) {
     if (allowNonCustomer) return;
     throw createPilotAccessError();
   }
-  if (!isPilotAllowedPhone(customer.phone)) throw createPilotAccessError();
+  if (isPilotAllowedPhone(customer.phone)) return;
+
+  const hasLocationInput =
+    (lat !== undefined && lat !== null && lat !== "" && lng !== undefined && lng !== null && lng !== "") ||
+    Boolean(city);
+
+  if (hasLocationInput) {
+    const live = await isLocationInLiveCity({ lat, lng, city });
+    if (!live) throw createPilotAccessError();
+    return;
+  }
+
+  // No location passed (e.g., session refresh / email login without coords):
+  // If customer has saved addresses, allow if at least one is in a live city;
+  // if they have saved addresses and ALL are in non-live cities (e.g. Kolhapur), block.
+  const addresses = Array.isArray(customer.addresses) ? customer.addresses : [];
+  if (addresses.length > 0) {
+    const anyLiveAddress = addresses.some((addr) => isCityLive(addr?.city));
+    if (!anyLiveAddress) throw createPilotAccessError();
+    return;
+  }
+
+  if (!allowWithoutLocation) {
+    throw createPilotAccessError();
+  }
 }
 
 /** Response body for a blocked request (frontend shows the "launching soon" dialog on this code). */
 export function pilotAccessResponseData() {
-  return { code: PILOT_ACCESS_CODE, title: PILOT_ACCESS_TITLE };
+  return { code: PILOT_ACCESS_CODE, title: PILOT_ACCESS_TITLE, message: PILOT_ACCESS_MESSAGE };
 }

@@ -5,6 +5,7 @@ const pilot = await import("../app/utils/customerPilotAccess.js");
 const ORIGINAL = {
   mode: process.env.CUSTOMER_PILOT_MODE,
   phones: process.env.CUSTOMER_PILOT_PHONES,
+  cities: process.env.CUSTOMER_LIVE_CITIES,
 };
 
 afterEach(() => {
@@ -12,6 +13,8 @@ afterEach(() => {
   else process.env.CUSTOMER_PILOT_MODE = ORIGINAL.mode;
   if (ORIGINAL.phones === undefined) delete process.env.CUSTOMER_PILOT_PHONES;
   else process.env.CUSTOMER_PILOT_PHONES = ORIGINAL.phones;
+  if (ORIGINAL.cities === undefined) delete process.env.CUSTOMER_LIVE_CITIES;
+  else process.env.CUSTOMER_LIVE_CITIES = ORIGINAL.cities;
 });
 
 describe("customer pilot access", () => {
@@ -50,5 +53,42 @@ describe("customer pilot access", () => {
   it("CUSTOMER_PILOT_MODE=off opens the app to everyone", () => {
     process.env.CUSTOMER_PILOT_MODE = "off";
     expect(pilot.isPilotAllowedPhone("9000000002")).toBe(true);
+  });
+
+  it("allows Pune by default and blocks Kolhapur for non-test numbers", async () => {
+    process.env.CUSTOMER_PILOT_MODE = "on";
+    delete process.env.CUSTOMER_LIVE_CITIES;
+
+    expect(pilot.isCityLive("Pune")).toBe(true);
+    expect(pilot.isCityLive("Kolhapur")).toBe(false);
+
+    // Normal number in Pune -> allowed
+    await expect(
+      pilot.assertPilotAllowedAccess({ phone: "9000000002", city: "Pune" }),
+    ).resolves.toBeUndefined();
+
+    // Normal number in Kolhapur -> blocked with PILOT_ACCESS_ONLY
+    await expect(
+      pilot.assertPilotAllowedAccess({ phone: "9000000002", city: "Kolhapur" }),
+    ).rejects.toMatchObject({ statusCode: 403, code: pilot.PILOT_ACCESS_CODE });
+
+    // Normal number with no location -> blocked
+    await expect(
+      pilot.assertPilotAllowedAccess({ phone: "9000000002" }),
+    ).rejects.toMatchObject({ statusCode: 403, code: pilot.PILOT_ACCESS_CODE });
+
+    // Test number in Kolhapur -> allowed
+    await expect(
+      pilot.assertPilotAllowedAccess({ phone: "8770620342", city: "Kolhapur" }),
+    ).resolves.toBeUndefined();
+  });
+
+  it("respects CUSTOMER_LIVE_CITIES override", async () => {
+    process.env.CUSTOMER_PILOT_MODE = "on";
+    process.env.CUSTOMER_LIVE_CITIES = "pune,kolhapur";
+
+    await expect(
+      pilot.assertPilotAllowedAccess({ phone: "9000000002", city: "Kolhapur" }),
+    ).resolves.toBeUndefined();
   });
 });

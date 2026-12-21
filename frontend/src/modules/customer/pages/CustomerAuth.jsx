@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@core/context/AuthContext';
 import { useSettings } from '@core/context/SettingsContext';
+import { useLocation as useAppLocation } from '../context/LocationContext';
 import {
     Phone,
     ShieldCheck,
@@ -92,6 +93,7 @@ const CustomerAuth = () => {
     const [carouselIndex, setCarouselIndex] = useState(0);
     const { login } = useAuth();
     const { settings } = useSettings();
+    const { currentLocation } = useAppLocation();
     const appName = settings?.appName || 'App';
     const logoUrl = settings?.logoUrl || '';
     const navigate = useNavigate();
@@ -143,9 +145,19 @@ const CustomerAuth = () => {
             return;
         }
         const phoneToUse = `+91${rawDigits.slice(-10)}`;
+        const locationPayload = {
+            ...(Number.isFinite(Number(currentLocation?.latitude)) &&
+            Number.isFinite(Number(currentLocation?.longitude))
+                ? {
+                      lat: Number(currentLocation.latitude),
+                      lng: Number(currentLocation.longitude),
+                  }
+                : {}),
+            ...(currentLocation?.city ? { city: currentLocation.city } : {}),
+        };
         setIsLoading(true);
         try {
-            const res = await customerApi.sendLoginOtp({ phone: phoneToUse });
+            const res = await customerApi.sendLoginOtp({ phone: phoneToUse, ...locationPayload });
             setShowOtp(true);
             setTimer(30);
             toast.success('OTP sent to your phone!');
@@ -185,6 +197,14 @@ const CustomerAuth = () => {
                 phone: phoneToUse,
                 otp: code,
                 deviceId,
+                ...(Number.isFinite(Number(currentLocation?.latitude)) &&
+                Number.isFinite(Number(currentLocation?.longitude))
+                    ? {
+                          lat: Number(currentLocation.latitude),
+                          lng: Number(currentLocation.longitude),
+                      }
+                    : {}),
+                ...(currentLocation?.city ? { city: currentLocation.city } : {}),
                 fingerprint: {
                     userAgent: navigator.userAgent,
                     language: navigator.language,

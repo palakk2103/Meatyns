@@ -305,9 +305,6 @@ export async function placeOrderAtomic({
   idempotencyKey = null,
   retryCount = 0,
 }) {
-  // Customer pilot lock: only allow-listed customer numbers can order.
-  await assertPilotAllowedCustomer(customerId, { allowNonCustomer: true });
-
   const normalizedPayload = {
     ...(payload || {}),
     paymentMode: normalizePaymentMode(payload?.paymentMode),
@@ -316,7 +313,8 @@ export async function placeOrderAtomic({
   // The delivery address's coordinates decide which outlet serves (and is
   // notified about) the order. Without them the backend can't verify the
   // seller, so never accept an order with no delivery location.
-  if (!normalizeAddress(normalizedPayload.address).location) {
+  const precheckAddress = normalizeAddress(normalizedPayload.address);
+  if (!precheckAddress.location) {
     const error = new Error(
       "Please select your delivery location on the map before placing the order.",
     );
@@ -324,6 +322,15 @@ export async function placeOrderAtomic({
     error.code = "DELIVERY_LOCATION_REQUIRED";
     throw error;
   }
+
+  // Customer pilot lock: test numbers always pass; other numbers pass only
+  // when their delivery location / serving outlet is in a live city (e.g. Pune).
+  await assertPilotAllowedCustomer(customerId, {
+    allowNonCustomer: true,
+    lat: precheckAddress.location.lat,
+    lng: precheckAddress.location.lng,
+    city: precheckAddress.city,
+  });
 
   if (idempotencyKey) {
     if (!validateIdempotencyKey(idempotencyKey)) {

@@ -19,6 +19,13 @@ import {
   getNearbySellerIdsForCustomer,
   resolveSelectedSellerForCustomer,
 } from "../services/customerVisibilityService.js";
+import Customer from "../models/customer.js";
+import {
+  isCityLive,
+  isCustomerPilotModeOn,
+  isPilotAllowedPhone,
+  pilotAccessResponseData,
+} from "../utils/customerPilotAccess.js";
 
 /* ===============================
    LOCATION SERVICEABILITY (public)
@@ -70,8 +77,31 @@ export const getLocationServiceability = async (req, res) => {
       }
     }
 
+    // Check city-based pilot launch lock (e.g. Pune live, Kolhapur "launching soon").
+    // Test numbers (PILOT_PHONES) and non-customer roles bypass this lock and
+    // can also enter the app even if their current test GPS is outside radius.
+    let pilotBlocked = false;
+    let pilotNotice = null;
+    let isTestCustomer = false;
+    if (isCustomerPilotModeOn()) {
+      if (req.user?.id && req.user?.role === "customer") {
+        const customer = await Customer.findById(req.user.id).select("phone").lean().catch(() => null);
+        isTestCustomer = Boolean(customer && isPilotAllowedPhone(customer.phone));
+      } else if (req.user?.role && req.user.role !== "customer") {
+        isTestCustomer = true;
+      }
+
+      const detectedCity = outlet?.city || req.query?.city || "";
+      if (!isTestCustomer && detectedCity && !isCityLive(detectedCity)) {
+        pilotBlocked = true;
+        pilotNotice = pilotAccessResponseData();
+      }
+    }
+
     return handleResponse(res, 200, "Location serviceability evaluated", {
-      serviceable: Boolean(selected),
+      serviceable: isTestCustomer ? true : Boolean(selected) && !pilotBlocked,
+      pilotBlocked,
+      pilotNotice,
       sellerId: selected?.sellerId || null,
       distanceKm,
       outlet,

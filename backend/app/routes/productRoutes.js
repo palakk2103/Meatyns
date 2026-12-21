@@ -40,7 +40,7 @@ const router = express.Router();
 
 // Public routes with optional auth (to detect admin/seller vs customer)
 router.get("/", optionalVerifyToken, getProducts);
-router.get("/serviceability", getLocationServiceability);
+router.get("/serviceability", optionalVerifyToken, getLocationServiceability);
 
 // Seller protected routes
 router.get("/seller/me", verifyToken, allowRoles("seller"), requireApprovedSeller, getSellerProducts);

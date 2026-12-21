@@ -1,37 +1,60 @@
 import React, { useEffect, useState } from "react";
-import { MapPin, MapPinOff, LocateFixed, Search, Loader2 } from "lucide-react";
+import { MapPin, MapPinOff, LocateFixed, Search, Loader2, Rocket } from "lucide-react";
+import { Link } from "react-router-dom";
 import { useLocation as useAppLocation } from "../../context/LocationContext";
 import { customerApi } from "../../services/customerApi";
 import LocationDrawer from "./LocationDrawer";
 
 /**
- * Asks the backend whether any outlet's delivery radius covers (lat, lng).
- * Returns true / false, or null while unknown. Fails open (null) on errors so
- * a network hiccup never blanks the whole app.
+ * Asks the backend whether any outlet's delivery radius covers (lat, lng),
+ * and whether the city is currently live (or pilot-blocked as "launching soon").
+ * Fails open on errors so a network hiccup never blanks the whole app.
  */
-const useLocationServiceable = (lat, lng, enabled) => {
-  const [state, setState] = useState({ key: null, serviceable: null });
-  const key = enabled ? `${Number(lat).toFixed(4)}:${Number(lng).toFixed(4)}` : null;
+const useLocationServiceable = (lat, lng, city, enabled) => {
+  const [state, setState] = useState({
+    key: null,
+    serviceable: null,
+    pilotBlocked: false,
+    pilotNotice: null,
+  });
+  const key = enabled
+    ? `${Number(lat).toFixed(4)}:${Number(lng).toFixed(4)}:${String(city || "").trim().toLowerCase()}`
+    : null;
 
   useEffect(() => {
     if (!key) return undefined;
     let cancelled = false;
     customerApi
-      .getLocationServiceability(Number(lat), Number(lng))
+      .getLocationServiceability(Number(lat), Number(lng), city || undefined)
       .then((res) => {
         if (cancelled) return;
-        const value = res?.data?.result?.serviceable;
-        setState({ key, serviceable: typeof value === "boolean" ? value : null });
+        const result = res?.data?.result || {};
+        const value = result.serviceable;
+        setState({
+          key,
+          serviceable: typeof value === "boolean" ? value : null,
+          pilotBlocked: Boolean(result.pilotBlocked),
+          pilotNotice: result.pilotNotice || null,
+        });
       })
       .catch(() => {
-        if (!cancelled) setState({ key, serviceable: null });
+        if (!cancelled) {
+          setState({ key, serviceable: null, pilotBlocked: false, pilotNotice: null });
+        }
       });
     return () => {
       cancelled = true;
     };
   }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  return state.key === key ? state.serviceable : null;
+  if (state.key !== key) {
+    return { serviceable: null, pilotBlocked: false, pilotNotice: null };
+  }
+  return {
+    serviceable: state.serviceable,
+    pilotBlocked: state.pilotBlocked,
+    pilotNotice: state.pilotNotice,
+  };
 };
 
 /**
@@ -53,11 +76,48 @@ const LocationGate = ({ children }) => {
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
 
   const locationReady = hasRealLocation && locationStatus === "ready";
-  const serviceable = useLocationServiceable(
+  const { serviceable, pilotBlocked, pilotNotice } = useLocationServiceable(
     currentLocation?.latitude,
     currentLocation?.longitude,
+    currentLocation?.city,
     locationReady,
   );
+
+  if (locationReady && pilotBlocked) {
+    return (
+      <div className="min-h-[70vh] flex items-center justify-center px-4 py-10">
+        <div className="w-full max-w-sm bg-white rounded-3xl shadow-sm border border-slate-100 p-6 text-center">
+          <div className="mx-auto mb-4 h-14 w-14 rounded-2xl bg-primary/10 text-primary flex items-center justify-center">
+            <Rocket size={28} />
+          </div>
+          <h2 className="text-lg font-black text-slate-900 mb-1">
+            {pilotNotice?.title || "We're launching soon!"}
+          </h2>
+          <p className="text-sm text-slate-500 mb-1">
+            {pilotNotice?.message ||
+              "Thank you for your interest in Meatyns! We're not live in your city yet. We'll be launching very soon, please check back shortly."}
+          </p>
+          <div className="mt-5 flex flex-col gap-2">
+            <button
+              type="button"
+              onClick={() => setIsDrawerOpen(true)}
+              className="w-full inline-flex items-center justify-center gap-2 rounded-2xl bg-primary text-white font-bold text-sm py-3"
+            >
+              <Search size={18} />
+              Change delivery location
+            </button>
+            <Link
+              to="/login"
+              className="w-full inline-flex items-center justify-center gap-2 rounded-2xl border border-slate-200 text-slate-700 font-bold text-xs py-2.5"
+            >
+              Test Team / Login
+            </Link>
+          </div>
+        </div>
+        <LocationDrawer isOpen={isDrawerOpen} onClose={() => setIsDrawerOpen(false)} />
+      </div>
+    );
+  }
 
   if (locationReady && serviceable !== false) return children;
 

@@ -23,8 +23,8 @@ import {
 import { checkLoginOtp, createLoginOtp, LOGIN_OTP_TTL_MINUTES } from "../utils/loginOtp.js";
 import { sendLoginOtpEmail } from "../services/emailService.js";
 import {
+    assertPilotAllowedAccess,
     assertPilotAllowedCustomer,
-    assertPilotAllowedPhone,
     isCustomerPilotModeOn,
     PILOT_ACCESS_CODE,
     pilotAccessResponseData,
@@ -44,10 +44,10 @@ const respondError = (res, error) =>
 
 // Pilot mode: email OTP is only for existing accounts whose phone is allowed.
 // Checked before any account is created or any email is sent.
-const assertPilotEmailAccess = async (email) => {
+const assertPilotEmailAccess = async (email, locationOpts = {}) => {
     if (!isCustomerPilotModeOn()) return;
-    const existing = await Customer.findOne({ email }).select("phone").lean();
-    await assertPilotAllowedCustomer(existing);
+    const existing = await Customer.findOne({ email }).select("phone addresses").lean();
+    await assertPilotAllowedCustomer(existing, locationOpts);
 };
 
 // Email OTP: real random code sent by email; fixed test OTP only for
@@ -81,7 +81,12 @@ export const signupCustomer = async (req, res) => {
 
         if (payload.email) {
             const normalizedEmail = payload.email.trim().toLowerCase();
-            await assertPilotEmailAccess(normalizedEmail);
+            await assertPilotEmailAccess(normalizedEmail, {
+                lat: payload.lat,
+                lng: payload.lng,
+                city: payload.city,
+                requireLocation: true,
+            });
             let customer = await Customer.findOne({ email: normalizedEmail });
             if (!customer) {
                 const placeholderPhone = payload.phone || `+9199${Date.now().toString().slice(-8)}`;
@@ -96,7 +101,12 @@ export const signupCustomer = async (req, res) => {
             return handleResponse(res, 200, "OTP has been sent to your email", result);
         }
 
-        assertPilotAllowedPhone(payload.phone);
+        await assertPilotAllowedAccess({
+            phone: payload.phone,
+            lat: payload.lat,
+            lng: payload.lng,
+            city: payload.city,
+        });
         const otpResponse = await issueCustomerOtp({
             name: payload.name,
             rawPhone: payload.phone,
@@ -119,7 +129,12 @@ export const loginCustomer = async (req, res) => {
 
         if (payload.email) {
             const normalizedEmail = payload.email.trim().toLowerCase();
-            await assertPilotEmailAccess(normalizedEmail);
+            await assertPilotEmailAccess(normalizedEmail, {
+                lat: payload.lat,
+                lng: payload.lng,
+                city: payload.city,
+                requireLocation: true,
+            });
             let customer = await Customer.findOne({ email: normalizedEmail });
             if (!customer) {
                 // If user doesn't exist, create customer seamlessly
@@ -135,7 +150,12 @@ export const loginCustomer = async (req, res) => {
             return handleResponse(res, 200, "OTP has been sent to your email", result);
         }
 
-        assertPilotAllowedPhone(payload.phone);
+        await assertPilotAllowedAccess({
+            phone: payload.phone,
+            lat: payload.lat,
+            lng: payload.lng,
+            city: payload.city,
+        });
         const otpResponse = await issueCustomerOtp({
             rawPhone: payload.phone,
             flow: "login",
@@ -161,7 +181,12 @@ export const verifyCustomerOTP = async (req, res) => {
             if (!customer) {
                 return handleResponse(res, 404, "Customer account not found");
             }
-            await assertPilotAllowedCustomer(customer);
+            await assertPilotAllowedCustomer(customer, {
+                lat: payload.lat,
+                lng: payload.lng,
+                city: payload.city,
+                requireLocation: true,
+            });
             const check = checkLoginOtp({
                 identifier: normalizedEmail,
                 submitted: payload.otp,
@@ -185,7 +210,12 @@ export const verifyCustomerOTP = async (req, res) => {
             });
         }
 
-        assertPilotAllowedPhone(payload.phone);
+        await assertPilotAllowedAccess({
+            phone: payload.phone,
+            lat: payload.lat,
+            lng: payload.lng,
+            city: payload.city,
+        });
         const customer = await verifyCustomerOtpCode({
             rawPhone: payload.phone,
             otp: payload.otp,
@@ -256,7 +286,7 @@ export const refreshCustomerToken = async (req, res) => {
     try {
         const { token, customer } = await refreshCustomerSession(req, res);
         try {
-            await assertPilotAllowedCustomer(customer);
+            await assertPilotAllowedCustomer(customer, { allowWithoutLocation: true });
         } catch (pilotError) {
             // Not on the pilot list: end the saved session so the app logs out.
             await endCustomerSession(req, res).catch(() => {});

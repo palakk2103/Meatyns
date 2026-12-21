@@ -20,8 +20,13 @@ import {
     HiOutlineInboxStack,
     HiOutlineMapPin,
     HiOutlinePhone,
-    HiOutlineCalendarDays
+    HiOutlineCalendarDays,
+    HiOutlineArrowDownTray
 } from 'react-icons/hi2';
+import {
+    printSellerOrderBill,
+    downloadSellerOrderInvoicePdf,
+} from '../utils/sellerOrderInvoice';
 import { motion, AnimatePresence } from 'framer-motion';
 import { cn } from '@/lib/utils';
 import { getOrderBill, getOrderBillExtraRows } from '@/shared/utils/orderBill';
@@ -1147,8 +1152,29 @@ const Orders = () => {
                                     </div>
 
                                     {/* Modal Footer */}
-                                    <div className="px-4 py-3 sm:px-6 sm:py-4 border-t border-slate-100 bg-slate-50 flex flex-col sm:flex-row gap-3 sm:gap-0 sm:items-center justify-end">
-                                        <div className="flex gap-2 items-center">
+                                    <div className="px-4 py-3 sm:px-6 sm:py-4 border-t border-slate-100 bg-slate-50 flex flex-col sm:flex-row gap-3 sm:gap-2 sm:items-center justify-between">
+                                        <div className="flex flex-wrap gap-2 items-center">
+                                            <button
+                                                type="button"
+                                                onClick={() => {
+                                                    const ok = printSellerOrderBill(selectedOrder);
+                                                    if (!ok) showToast('Please allow pop-ups to print the bill.', 'error');
+                                                }}
+                                                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider text-slate-700 bg-white border border-slate-200 hover:bg-slate-100 transition-all shadow-sm"
+                                            >
+                                                <HiOutlinePrinter className="h-4 w-4 text-primary" />
+                                                Print Bill
+                                            </button>
+                                            <button
+                                                type="button"
+                                                onClick={() => downloadSellerOrderInvoicePdf(selectedOrder)}
+                                                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider text-white bg-slate-900 hover:bg-slate-800 transition-all shadow-sm"
+                                            >
+                                                <HiOutlineArrowDownTray className="h-4 w-4" />
+                                                Download Invoice
+                                            </button>
+                                        </div>
+                                        <div className="flex gap-2 items-center justify-end">
                                             <button onClick={() => setIsDetailsModalOpen(false)} className="px-6 py-2.5 rounded-xl text-sm font-bold text-slate-600 hover:bg-slate-100 transition-all">CLOSE</button>
                                             <div className="relative inline-block w-40">
                                                 <select

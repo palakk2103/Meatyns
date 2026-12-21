@@ -67,8 +67,12 @@ export const customerApi = {
   // Sellers & Location
   getNearbySellers: (params) => getWithDedupe("/seller/nearby", params),
   // Is this location inside any outlet's delivery radius?
-  getLocationServiceability: (lat, lng) =>
-    getWithDedupe("/products/serviceability", { lat, lng }, { ttl: 60000 }),
+  getLocationServiceability: (lat, lng, city) =>
+    getWithDedupe(
+      "/products/serviceability",
+      city ? { lat, lng, city } : { lat, lng },
+      { ttl: 60000 },
+    ),
 
   // Cart
   getCart: (options = {}) => getWithDedupe("/cart", {}, { ttl: 2000, ...options }), // Very short cache for cart
