@@ -174,7 +174,10 @@ export class RazorpayAdapter extends PaymentProviderPort {
       throw new Error("Razorpay paymentId is required to initiate refund");
     }
 
-    const refundPayload = {};
+    const refundPayload = {
+      // Request Instant Refund; Razorpay falls back to normal speed if the rail/bank doesn't support it.
+      speed: "optimum",
+    };
     if (amountPaise && Number(amountPaise) > 0) {
       refundPayload.amount = Math.round(Number(amountPaise));
     }

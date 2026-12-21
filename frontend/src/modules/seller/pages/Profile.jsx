@@ -21,6 +21,9 @@ import {
   Trash2,
   AlertTriangle,
   Loader2,
+  FileText,
+  Upload,
+  ExternalLink,
 } from "lucide-react";
 import { useAuth } from "@core/context/AuthContext";
 import { sellerApi } from "../services/sellerApi";
@@ -29,12 +32,25 @@ import Card from "@shared/components/ui/Card";
 import Button from "@shared/components/ui/Button";
 import MapPicker from "../../../shared/components/MapPicker";
 
+const REGISTRATION_DOCUMENTS = [
+  { key: "tradeLicense", label: "Trade License" },
+  { key: "gstCertificate", label: "GST Certificate" },
+  { key: "idProof", label: "ID Proof" },
+];
+
+const OPTIONAL_DOCUMENT_LABELS = {
+  businessRegistration: "Business Registration",
+  fssaiLicense: "FSSAI License",
+  other: "Other Document",
+};
+
 const SellerProfile = () => {
   const { logout } = useAuth();
   const [profile, setProfile] = useState(null);
   const [isEditing, setIsEditing] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
+  const [uploadingDocKey, setUploadingDocKey] = useState(null);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const [isMapOpen, setIsMapOpen] = useState(false);
@@ -187,6 +203,90 @@ const SellerProfile = () => {
       setIsDeleting(false);
     }
   };
+
+  const handleDocumentUpload = async (docKey, docLabel, event) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+
+    const allowedTypes = [
+      "image/jpeg",
+      "image/jpg",
+      "image/png",
+      "image/webp",
+      "image/gif",
+      "application/pdf",
+    ];
+    if (!allowedTypes.includes(String(file.type || "").toLowerCase())) {
+      toast.error("Please upload a JPG, PNG, WebP, GIF, or PDF file.");
+      return;
+    }
+
+    if (file.size > 10 * 1024 * 1024) {
+      toast.error("Document must be less than 10MB.");
+      return;
+    }
+
+    setUploadingDocKey(docKey);
+    try {
+      const payload = new FormData();
+      payload.append(docKey, file);
+      const res = await sellerApi.updateDocuments(payload);
+      const updatedSeller = res.data?.result;
+      if (updatedSeller) {
+        setProfile(updatedSeller);
+      }
+      toast.success(`${docLabel} updated successfully`);
+    } catch (error) {
+      toast.error(error.response?.data?.message || `Failed to update ${docLabel}`);
+    } finally {
+      setUploadingDocKey(null);
+    }
+  };
+
+  const handleViewDocument = async (docKey, docUrl, isPdf) => {
+    if (!isPdf) {
+      window.open(docUrl, "_blank", "noopener,noreferrer");
+      return;
+    }
+
+    const previewWindow = window.open("", "_blank");
+    try {
+      const res = await sellerApi.viewDocument(docKey);
+      const blob = new Blob([res.data], {
+        type: res.data?.type || "application/pdf",
+      });
+      const blobUrl = URL.createObjectURL(blob);
+      if (previewWindow) {
+        previewWindow.location.href = blobUrl;
+      } else {
+        window.open(blobUrl, "_blank", "noopener,noreferrer");
+      }
+      setTimeout(() => URL.revokeObjectURL(blobUrl), 60000);
+    } catch (err) {
+      if (previewWindow) previewWindow.close();
+      let msg = "Unable to open PDF document.";
+      try {
+        if (err.response?.data instanceof Blob) {
+          const text = await err.response.data.text();
+          const parsed = JSON.parse(text);
+          if (parsed?.message) msg = parsed.message;
+        } else if (err.response?.data?.message) {
+          msg = err.response.data.message;
+        }
+      } catch {
+        // ignore JSON parse failure on error blob
+      }
+      toast.error(msg);
+    }
+  };
+
+  const documentItems = [
+    ...REGISTRATION_DOCUMENTS,
+    ...Object.entries(OPTIONAL_DOCUMENT_LABELS)
+      .filter(([key]) => Boolean(profile?.documents?.[key]))
+      .map(([key, label]) => ({ key, label })),
+  ];
 
   if (isLoading) {
     return (
@@ -498,6 +598,109 @@ const SellerProfile = () => {
                   assignments.
                 </p>
               </div>
+            </div>
+          </div>
+
+          {/* Registration & Verification Documents */}
+          <div className="pt-6 border-t border-slate-200/50">
+            <div className="mb-6">
+              <h3 className="text-lg font-bold text-slate-900">
+                Registration Documents
+              </h3>
+              <p className="text-xs text-slate-500 mt-1">
+                View your submitted KYC documents or upload a new file to replace an existing one.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              {documentItems.map((doc) => {
+                const docUrl = String(profile?.documents?.[doc.key] || "").trim();
+                const isUploaded = /^https?:\/\//i.test(docUrl);
+                const isPdf = docUrl.toLowerCase().includes(".pdf");
+                const isUploading = uploadingDocKey === doc.key;
+
+                return (
+                  <div
+                    key={doc.key}
+                    className="p-4 rounded-2xl border border-slate-200 bg-white flex flex-col justify-between gap-4 shadow-xs"
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div
+                          className={`h-10 w-10 rounded-xl flex items-center justify-center shrink-0 ${
+                            isUploaded
+                              ? "bg-emerald-50 text-emerald-600"
+                              : "bg-slate-100 text-slate-400"
+                          }`}
+                        >
+                          <FileText size={18} />
+                        </div>
+                        <div className="min-w-0">
+                          <p className="text-sm font-bold text-slate-900 truncate">
+                            {doc.label}
+                          </p>
+                          <p className="text-[11px] font-semibold text-slate-500">
+                            {isUploaded
+                              ? isPdf
+                                ? "PDF Document"
+                                : "Image Document"
+                              : "Not uploaded"}
+                          </p>
+                        </div>
+                      </div>
+                      <span
+                        className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wide shrink-0 ${
+                          isUploaded
+                            ? "bg-emerald-100 text-emerald-700"
+                            : "bg-amber-100 text-amber-700"
+                        }`}
+                      >
+                        {isUploaded ? "Uploaded" : "Missing"}
+                      </span>
+                    </div>
+
+                    <div className="flex items-center gap-2 pt-1">
+                      {isUploaded && (
+                        <button
+                          type="button"
+                          onClick={() => handleViewDocument(doc.key, docUrl, isPdf)}
+                          className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold transition-colors cursor-pointer"
+                        >
+                          <ExternalLink size={14} />
+                          View
+                        </button>
+                      )}
+
+                      <label
+                        className={`flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
+                          isUploading
+                            ? "bg-slate-200 text-slate-500 cursor-wait"
+                            : "bg-slate-900 hover:bg-black text-white"
+                        }`}
+                      >
+                        <input
+                          type="file"
+                          accept="image/*,.pdf"
+                          className="hidden"
+                          disabled={Boolean(uploadingDocKey)}
+                          onChange={(e) => handleDocumentUpload(doc.key, doc.label, e)}
+                        />
+                        {isUploading ? (
+                          <>
+                            <Loader2 size={14} className="animate-spin" />
+                            Uploading...
+                          </>
+                        ) : (
+                          <>
+                            <Upload size={14} />
+                            {isUploaded ? "Change" : "Upload"}
+                          </>
+                        )}
+                      </label>
+                    </div>
+                  </div>
+                );
+              })}
             </div>
           </div>
         </div>

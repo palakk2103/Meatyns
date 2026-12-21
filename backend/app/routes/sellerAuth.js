@@ -7,7 +7,7 @@ import {
     sendSellerLoginOtp,
     verifySellerLoginOtp,
 } from "../controller/sellerAuthController.js";
-import { getSellerProfile, updateSellerProfile, deleteSellerAccount, requestWithdrawal, getSellerBankDetails, updateSellerBankDetails, getNearbySellers, toggleStoreStatus, updateStoreHours, updateStoreHolidays } from "../controller/sellerController.js";
+import { getSellerProfile, updateSellerProfile, updateSellerDocuments, viewSellerDocument, deleteSellerAccount, requestWithdrawal, getSellerBankDetails, updateSellerBankDetails, getNearbySellers, toggleStoreStatus, updateStoreHours, updateStoreHolidays } from "../controller/sellerController.js";
 import { getSellerStats, getSellerEarnings } from "../controller/sellerStatsController.js";
 import { getSellerWalletSummaryController } from "../controller/adminFinanceController.js";
 import { bulkCreateProducts } from "../controller/productController.js";
@@ -64,6 +64,21 @@ router.put(
     verifyToken,
     allowRoles("seller"),
     updateSellerProfile
+);
+
+router.put(
+    "/profile/documents",
+    verifyToken,
+    allowRoles("seller"),
+    upload.any(),
+    updateSellerDocuments
+);
+
+router.get(
+    "/profile/documents/:docKey/view",
+    verifyToken,
+    allowRoles("seller"),
+    viewSellerDocument
 );
 
 router.delete(

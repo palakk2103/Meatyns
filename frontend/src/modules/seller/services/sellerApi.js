@@ -1,3 +1,4 @@
+
 import axiosInstance from '@core/api/axios';
 
 export const sellerApi = {
@@ -36,6 +37,8 @@ export const sellerApi = {
     getCodRules: () => axiosInstance.get('/seller/payment-config'),
     saveCodRules: (data) => axiosInstance.put('/seller/payment-config', data),
     updateProfile: (data) => axiosInstance.put('/seller/profile', data),
+    updateDocuments: (data) => axiosInstance.put('/seller/profile/documents', data),
+    viewDocument: (docKey) => axiosInstance.get(`/seller/profile/documents/${encodeURIComponent(docKey)}/view`, { responseType: 'blob' }),
     deleteAccount: () => axiosInstance.delete('/seller/profile'),
     toggleStoreStatus: (data) => axiosInstance.patch('/seller/store-status', data),
     updateStoreHours: (data) => axiosInstance.put('/seller/store-hours', data),

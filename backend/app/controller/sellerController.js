@@ -15,6 +15,8 @@ import { debitWallet, getOrCreateWallet } from "../services/finance/walletServic
 import { LEDGER_TRANSACTION_TYPE, OWNER_TYPE } from "../constants/finance.js";
 import { roundCurrency } from "../utils/money.js";
 import { buildKey, invalidate } from "../services/cacheService.js";
+import { uploadToCloudinary } from "../services/mediaService.js";
+import cloudinary from "../utils/cloudinary.js";
 
 // Product lists carry each store's open/closed flag, so drop them when a
 // store's calendar changes.
@@ -512,6 +514,179 @@ export const deleteSellerAccount = async (req, res) => {
     return handleResponse(res, 200, "Seller account deleted successfully");
   } catch (error) {
     return handleResponse(res, 500, error.message);
+  }
+};
+
+const ALLOWED_SELLER_DOCUMENT_FIELDS = {
+  tradeLicense: "Trade License",
+  gstCertificate: "GST Certificate",
+  idProof: "ID Proof",
+  businessRegistration: "Business Registration",
+  fssaiLicense: "FSSAI License",
+  other: "Other Document",
+};
+
+const ALLOWED_DOCUMENT_MIME_TYPES = new Set([
+  "image/jpeg",
+  "image/jpg",
+  "image/png",
+  "image/webp",
+  "image/gif",
+  "application/pdf",
+]);
+
+const MAX_DOCUMENT_FILE_SIZE_BYTES = 10 * 1024 * 1024;
+
+/* ===============================
+   UPDATE SELLER DOCUMENTS
+================================ */
+export const updateSellerDocuments = async (req, res) => {
+  try {
+    const seller = await Seller.findById(req.user.id);
+    if (!seller) {
+      return handleResponse(res, 404, "Seller not found");
+    }
+
+    const files = Array.isArray(req.files) ? req.files : [];
+    const validFiles = files.filter(
+      (file) => file?.fieldname && Object.prototype.hasOwnProperty.call(ALLOWED_SELLER_DOCUMENT_FIELDS, file.fieldname),
+    );
+
+    if (validFiles.length === 0) {
+      return handleResponse(res, 400, "Please select at least one valid document to upload");
+    }
+
+    const existingDocs =
+      seller.documents && typeof seller.documents.toObject === "function"
+        ? seller.documents.toObject()
+        : { ...(seller.documents || {}) };
+
+    for (const file of validFiles) {
+      const label = ALLOWED_SELLER_DOCUMENT_FIELDS[file.fieldname];
+      const mimeType = String(file.mimetype || "").trim().toLowerCase();
+
+      if (!ALLOWED_DOCUMENT_MIME_TYPES.has(mimeType)) {
+        return handleResponse(
+          res,
+          400,
+          `Invalid file type for ${label}. Please upload a JPG, PNG, WebP, GIF, or PDF file.`,
+        );
+      }
+
+      if (Number(file.size || 0) > MAX_DOCUMENT_FILE_SIZE_BYTES) {
+        return handleResponse(
+          res,
+          400,
+          `${label} exceeds the 10MB file size limit.`,
+        );
+      }
+
+      const uploadedUrl = await uploadToCloudinary(file.buffer, "docs", {
+        mimeType,
+      });
+      existingDocs[file.fieldname] = uploadedUrl;
+    }
+
+    seller.documents = existingDocs;
+    const updatedSeller = await seller.save();
+
+    const sellerObj = updatedSeller.toObject();
+    sellerObj.isStoreOpen = getSellerCurrentOpenStatus(updatedSeller);
+    sellerObj.storeStatus = getSellerStoreStatus(updatedSeller);
+
+    return handleResponse(
+      res,
+      200,
+      "Documents updated successfully",
+      sellerObj,
+    );
+  } catch (error) {
+    return handleResponse(res, error.statusCode || 500, error.message);
+  }
+};
+
+function resolveCloudinaryPrivateDownloadUrl(docUrl) {
+  try {
+    const parsed = new URL(docUrl);
+    if (!parsed.hostname.endsWith("res.cloudinary.com")) return null;
+
+    // Path format: /<cloud_name>/<resource_type>/<delivery_type>/[v<version>/]<public_id>[.<ext>]
+    const parts = parsed.pathname.split("/").filter(Boolean);
+    if (parts.length < 4) return null;
+
+    const [cloudName, resourceType, deliveryType, ...rest] = parts;
+    const configuredCloud = String(process.env.CLOUDINARY_CLOUD_NAME || "").trim();
+    if (!configuredCloud || cloudName !== configuredCloud) return null;
+
+    if (/^v\d+$/.test(rest[0])) {
+      rest.shift();
+    }
+    const fullPath = decodeURIComponent(rest.join("/"));
+    if (!fullPath) return null;
+
+    const extMatch = fullPath.match(/\.([a-z0-9]+)$/i);
+    const ext = extMatch ? extMatch[1].toLowerCase() : "pdf";
+    const publicId =
+      resourceType === "raw" ? fullPath : fullPath.replace(/\.[^.]+$/, "");
+
+    return cloudinary.utils.private_download_url(publicId, ext, {
+      resource_type: resourceType,
+      type: deliveryType || "upload",
+      attachment: false,
+    });
+  } catch {
+    return null;
+  }
+}
+
+export const viewSellerDocument = async (req, res) => {
+  try {
+    const docKey = String(req.params.docKey || "").trim();
+    if (!Object.prototype.hasOwnProperty.call(ALLOWED_SELLER_DOCUMENT_FIELDS, docKey)) {
+      return handleResponse(res, 400, "Invalid document key");
+    }
+
+    const seller = await Seller.findById(req.user.id).select("documents").lean();
+    if (!seller) {
+      return handleResponse(res, 404, "Seller not found");
+    }
+
+    const docUrl = String(seller?.documents?.[docKey] || "").trim();
+    if (!docUrl || !/^https?:\/\//i.test(docUrl)) {
+      return handleResponse(res, 404, "Document not found");
+    }
+
+    const signedDownloadUrl = resolveCloudinaryPrivateDownloadUrl(docUrl);
+    const fetchUrl = signedDownloadUrl || docUrl;
+
+    const upstream = await fetch(fetchUrl);
+    if (!upstream.ok) {
+      if (
+        (upstream.status === 401 || upstream.status === 403) &&
+        docUrl.includes("res.cloudinary.com")
+      ) {
+        return handleResponse(
+          res,
+          400,
+          "This PDF is blocked by legacy Cloudinary security settings. Please re-upload it using the Change button.",
+        );
+      }
+      return handleResponse(res, 502, "Unable to load document from storage");
+    }
+
+    const buffer = Buffer.from(await upstream.arrayBuffer());
+    const contentType =
+      upstream.headers.get("content-type") ||
+      (docUrl.toLowerCase().includes(".pdf")
+        ? "application/pdf"
+        : "application/octet-stream");
+
+    res.setHeader("Content-Type", contentType);
+    res.setHeader("Content-Disposition", "inline");
+    res.setHeader("Cache-Control", "private, max-age=300");
+    return res.send(buffer);
+  } catch (error) {
+    return handleResponse(res, error.statusCode || 500, error.message);
   }
 };
 
