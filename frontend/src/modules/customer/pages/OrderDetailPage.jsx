@@ -41,6 +41,16 @@ import {
 } from "lucide-react";
 import { customerApi } from "../services/customerApi";
 import { toast } from "sonner";
+
+const formatTelNumber = (rawPhone) => String(rawPhone || "").replace(/[^\d+]/g, "");
+
+const formatWhatsAppNumber = (rawPhone) => {
+  const digits = String(rawPhone || "").replace(/[^0-9]/g, "");
+  if (!digits) return "";
+  if (digits.length === 10) return `91${digits}`;
+  if (digits.length === 11 && digits.startsWith("0")) return `91${digits.slice(1)}`;
+  return digits;
+};
 import { subscribeToOrderLocation, subscribeToOrderTrail, subscribeToOrderRoute } from "@/core/services/trackingClient";
 import {
   useOrderIdentifiers,
@@ -1233,16 +1243,30 @@ const OrderDetailPage = () => {
                 <div className="flex-1">
                   <p className="text-xs font-semibold text-white/80 uppercase tracking-wider">Your Courier</p>
                   <h3 className="font-bold text-white text-lg">{order.deliveryBoy?.name || "Delivery Partner"}</h3>
-                  <p className="text-xs text-white/90 mt-0.5">On the way to you</p>
+                  <p className="text-xs text-white/90 mt-0.5">
+                    {order.deliveryBoy?.phone ? order.deliveryBoy.phone : "On the way to you"}
+                  </p>
                 </div>
-                <div className="flex items-center gap-2">
-                  <button className="h-11 w-11 rounded-full bg-white/20 backdrop-blur-sm flex items-center justify-center hover:bg-white/30 transition-colors border border-white/30">
-                    <MessageSquare size={20} className="text-white" />
-                  </button>
-                  <button className="h-11 w-11 rounded-full bg-white/20 backdrop-blur-sm flex items-center justify-center hover:bg-white/30 transition-colors border border-white/30">
-                    <Phone size={20} className="text-white" />
-                  </button>
-                </div>
+                {order.deliveryBoy?.phone && (
+                  <div className="flex items-center gap-2">
+                    <a
+                      href={`https://wa.me/${formatWhatsAppNumber(order.deliveryBoy.phone)}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      aria-label="Message delivery partner on WhatsApp"
+                      className="h-11 w-11 rounded-full bg-white/20 backdrop-blur-sm flex items-center justify-center hover:bg-white/30 transition-colors border border-white/30 no-underline"
+                    >
+                      <MessageSquare size={20} className="text-white" />
+                    </a>
+                    <a
+                      href={`tel:${formatTelNumber(order.deliveryBoy.phone)}`}
+                      aria-label="Call delivery partner"
+                      className="h-11 w-11 rounded-full bg-white/20 backdrop-blur-sm flex items-center justify-center hover:bg-white/30 transition-colors border border-white/30 no-underline"
+                    >
+                      <Phone size={20} className="text-white" />
+                    </a>
+                  </div>
+                )}
               </div>
             </motion.div>
           )}
@@ -1910,14 +1934,14 @@ const OrderDetailPage = () => {
                   {order.deliveryBoy?.phone && !isDelivered && (
                     <div className="flex items-center gap-3 pt-1">
                       <a
-                        href={`tel:${order.deliveryBoy.phone}`}
+                        href={`tel:${formatTelNumber(order.deliveryBoy.phone)}`}
                         className="flex-1 py-2.5 rounded-xl bg-[#FDCE04] hover:bg-[#E5B800] text-[#1A1A1A] font-extrabold text-xs flex items-center justify-center gap-2 transition-colors no-underline shadow-xs border border-[#E5B800]"
                       >
                         <Phone size={14} />
                         <span>Call</span>
                       </a>
                       <a
-                        href={`https://wa.me/${String(order.deliveryBoy.phone).replace(/[^0-9]/g, "")}`}
+                        href={`https://wa.me/${formatWhatsAppNumber(order.deliveryBoy.phone)}`}
                         target="_blank"
                         rel="noreferrer"
                         className="flex-1 py-2.5 rounded-xl border border-[#FDCE04] text-[#1A1A1A] hover:bg-[#FFFBEB] font-bold text-xs flex items-center justify-center gap-2 transition-colors no-underline"

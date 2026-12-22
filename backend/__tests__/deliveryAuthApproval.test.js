@@ -337,7 +337,6 @@ describe("Delivery registration and admin approval flow", () => {
       expect.objectContaining({
         isVerified: false,
         applicationStatus: { $nin: ["rejected", "deactivated"] },
-        phoneVerified: { $ne: false },
       }),
     );
   });

@@ -29,7 +29,6 @@ export const getDeliveryPartners = async (req, res) => {
     } else if (verified === "false") {
       query.isVerified = false;
       query.applicationStatus = { $nin: ["rejected", "deactivated"] };
-      query.phoneVerified = { $ne: false };
     }
 
     const trimmedSearch = String(search || "").trim();
