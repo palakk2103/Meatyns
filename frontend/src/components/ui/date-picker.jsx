@@ -5,18 +5,7 @@ import { cn } from "@/lib/utils";
 import { Calendar } from "@/components/ui/calendar";
 import Button from "@shared/components/ui/Button";
 
-interface DatePickerProps {
-  value?: string; // ISO date string yyyy-MM-dd
-  onChange: (value: string | "") => void;
-  min?: string;
-  max?: string;
-  placeholder?: string;
-  align?: "left" | "right";
-  popupClassName?: string;
-  disabled?: boolean;
-}
-
-export const DatePicker: React.FC<DatePickerProps> = ({
+export const DatePicker = ({
   value,
   onChange,
   min,
@@ -27,25 +16,22 @@ export const DatePicker: React.FC<DatePickerProps> = ({
   disabled = false,
 }) => {
   const [open, setOpen] = React.useState(false);
-  const wrapperRef = React.useRef<HTMLDivElement | null>(null);
+  const wrapperRef = React.useRef(null);
   // Stable id per DatePicker instance so we can close others when one opens
-  const idRef = React.useRef<string>(Math.random().toString(36).slice(2));
+  const idRef = React.useRef(Math.random().toString(36).slice(2));
   const selectedDate = value ? new Date(value) : undefined;
 
   // Close when another DatePicker opens
   React.useEffect(() => {
-    const handleAnyOpen = (event: CustomEvent<string>) => {
+    const handleAnyOpen = (event) => {
       if (event.detail !== idRef.current) {
         setOpen(false);
       }
     };
 
-    // Type cast because addEventListener doesn't know about CustomEvent generic
-    const listener = (e: Event) => handleAnyOpen(e as CustomEvent<string>);
-
-    window.addEventListener("date-picker-open", listener);
+    window.addEventListener("date-picker-open", handleAnyOpen);
     return () => {
-      window.removeEventListener("date-picker-open", listener);
+      window.removeEventListener("date-picker-open", handleAnyOpen);
     };
   }, []);
 
@@ -53,11 +39,8 @@ export const DatePicker: React.FC<DatePickerProps> = ({
   React.useEffect(() => {
     if (!open) return;
 
-    const handleClickOutside = (event: MouseEvent) => {
-      if (
-        wrapperRef.current &&
-        !wrapperRef.current.contains(event.target as Node)
-      ) {
+    const handleClickOutside = (event) => {
+      if (wrapperRef.current && !wrapperRef.current.contains(event.target)) {
         setOpen(false);
       }
     };
@@ -68,7 +51,7 @@ export const DatePicker: React.FC<DatePickerProps> = ({
     };
   }, [open]);
 
-  const isDisabled = (date: Date) => {
+  const isDisabled = (date) => {
     const d = new Date(date);
     d.setHours(0, 0, 0, 0);
     if (min) {
@@ -84,7 +67,7 @@ export const DatePicker: React.FC<DatePickerProps> = ({
     return false;
   };
 
-  const handleSelect = (date?: Date) => {
+  const handleSelect = (date) => {
     if (!date) {
       onChange("");
       setOpen(false);
@@ -151,4 +134,3 @@ export const DatePicker: React.FC<DatePickerProps> = ({
     </div>
   );
 };
-

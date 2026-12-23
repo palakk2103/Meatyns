@@ -3,9 +3,7 @@ import { DayPicker } from "react-day-picker";
 import { cn } from "@/lib/utils";
 import "react-day-picker/dist/style.css";
 
-export type CalendarProps = React.ComponentProps<typeof DayPicker>;
-
-export function Calendar({ className, showOutsideDays = true, ...props }: CalendarProps) {
+export function Calendar({ className, showOutsideDays = true, ...props }) {
   return (
     <DayPicker
       showOutsideDays={showOutsideDays}
@@ -14,4 +12,3 @@ export function Calendar({ className, showOutsideDays = true, ...props }: Calend
     />
   );
 }
-

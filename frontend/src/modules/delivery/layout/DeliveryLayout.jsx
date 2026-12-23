@@ -164,13 +164,14 @@ const DeliveryLayout = () => {
     shownOrderIdsRef.current = new Set(shownOrderIdsRef.current).add(payload.orderId);
     const total = typeof p.total === "number" ? p.total : Number(p.total) || 0;
     const dropLabel = typeof p.drop === "string" ? p.drop : String(p.drop);
-    const earnings = typeof p.earnings === "number" ? p.earnings : Math.round(total * 0.1);
+    const earnings = typeof p.earnings === "number" ? p.earnings : 0;
+    const distanceKm = Number(p.distanceKm ?? 0);
     setActiveOrder({
       id: payload.orderId,
       mongoId: undefined,
       pickup: p.pickup,
       drop: dropLabel,
-      distance: "Nearby",
+      distance: Number.isFinite(distanceKm) && distanceKm > 0 ? `${distanceKm.toFixed(1)} km` : "Nearby",
       estTime: "10-15 min",
       value: total,
       earnings: earnings,
@@ -198,7 +199,12 @@ const DeliveryLayout = () => {
     shownOrderIdsRef.current = new Set(shownOrderIdsRef.current).add(newOrder.orderId);
     const total = newOrder.pricing?.total || 0;
     const isReturnPickup = newOrder.isReturnPickup || false;
-    const earnings = newOrder.riderEarnings || Math.round(total * 0.1);
+    const earnings = Math.round(
+      Number(newOrder.paymentBreakdown?.riderPayoutTotal ?? newOrder.riderEarnings ?? 0),
+    );
+    const distanceKm = Number(
+      newOrder.paymentBreakdown?.distanceKmActual ?? newOrder.pricing?.distanceKmActual ?? 0,
+    );
     setActiveOrder({
       id: newOrder.orderId,
       mongoId: newOrder._id,
@@ -208,7 +214,7 @@ const DeliveryLayout = () => {
       drop: isReturnPickup
         ? newOrder.seller?.shopName || "Seller Store"
         : newOrder.address?.address || "Customer Address",
-      distance: "Nearby",
+      distance: Number.isFinite(distanceKm) && distanceKm > 0 ? `${distanceKm.toFixed(1)} km` : "Nearby",
       estTime: "10-15 min",
       value: total,
       earnings: earnings,

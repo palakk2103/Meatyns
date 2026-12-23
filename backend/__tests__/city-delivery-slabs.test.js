@@ -1,4 +1,4 @@
-import { calculateCustomerDeliveryFee } from "../app/services/finance/pricingService.js";
+import { calculateCustomerDeliveryFee, calculateRiderPayout } from "../app/services/finance/pricingService.js";
 import { normalizeFinanceSettings } from "../app/services/finance/financeSettingsService.js";
 import { applyFreeDeliveryToSellerBreakdowns } from "../app/services/checkoutPricingService.js";
 
@@ -64,6 +64,26 @@ describe("City delivery slabs (Normal + Scheduled)", () => {
 
   it("express beyond the last slab is double the last slab fee", () => {
     expect(fee(6.2, "EXPRESS").deliveryFeeCharged).toBe(140);
+  });
+
+  it("pays rider the same city slab fee (2.4 km rounds up to 3 km) and multiplies across trips", () => {
+    const customer = calculateCustomerDeliveryFee(2.4, settings, {
+      deliveryMethod: "NORMAL",
+      sellerCity: "Kolhapur",
+    });
+    const rider = calculateRiderPayout(2.4, settings, {
+      deliveryMethod: "NORMAL",
+      sellerCity: "Kolhapur",
+    });
+    expect(customer.deliveryFeeCharged).toBe(45);
+    expect(rider.riderPayoutTotal).toBe(45);
+    expect(rider.riderPayoutTotal * 3).toBe(135);
+
+    const expressRider = calculateRiderPayout(2.4, settings, {
+      deliveryMethod: "EXPRESS",
+      sellerCity: "Kolhapur",
+    });
+    expect(expressRider.riderPayoutTotal).toBe(90);
   });
 
   it("other cities keep the standard fee", () => {

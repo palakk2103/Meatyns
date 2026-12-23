@@ -303,7 +303,7 @@ async function seedCoreData() {
     expect(previewRes.status).toBe(200);
     expect(previewRes.body.success).toBe(true);
     expect(previewRes.body.result.breakdown.grandTotal).toBe(270);
-    expect(previewRes.body.result.breakdown.platformTotalEarning).toBe(50);
+    expect(previewRes.body.result.breakdown.platformTotalEarning).toBe(40);
 
     const createRes = await request(app)
       .post("/api/orders")
@@ -315,7 +315,7 @@ async function seedCoreData() {
     expect(created.paymentMode).toBe("ONLINE");
     expect(created.paymentBreakdown.grandTotal).toBe(270);
     expect(created.paymentBreakdown.sellerPayoutTotal).toBe(180);
-    expect(created.paymentBreakdown.riderPayoutTotal).toBe(40);
+    expect(created.paymentBreakdown.riderPayoutTotal).toBe(50);
 
     const orderId = created.orderId;
     const storedOrder = await Order.findOne({ orderId });

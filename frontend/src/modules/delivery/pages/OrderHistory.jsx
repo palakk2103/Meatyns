@@ -254,7 +254,7 @@ const OrderHistory = () => {
                       </div>
                       <div className="text-left sm:text-right shrink-0">
                         <span className="block font-bold text-lg text-brand-600 whitespace-nowrap">
-                          ₹{Math.round((order.pricing?.total || 0) * 0.1)}
+                          ₹{Math.round(Number(order.paymentBreakdown?.riderPayoutTotal ?? 0))}
                         </span>
                         <span className="ds-caption text-gray-400">Earnings</span>
                       </div>
@@ -285,14 +285,35 @@ const OrderHistory = () => {
 
                     <div className="flex flex-col gap-3 sm:flex-row sm:justify-between sm:items-center text-xs text-gray-500">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="flex items-center bg-gray-50 px-2 py-1 rounded border border-gray-100">
-                          <MapPin size={12} className="mr-1 text-gray-400" />{" "}
-                          2.4 km {/* Mock for now */}
-                        </span>
-                        <span className="flex items-center bg-gray-50 px-2 py-1 rounded border border-gray-100">
-                          <Clock size={12} className="mr-1 text-gray-400" /> 15
-                          min
-                        </span>
+                        {(() => {
+                          const dist = Number(
+                            order.paymentBreakdown?.distanceKmActual ??
+                              order.pricing?.distanceKmActual ??
+                              0,
+                          );
+                          return (
+                            <span className="flex items-center bg-gray-50 px-2 py-1 rounded border border-gray-100">
+                              <MapPin size={12} className="mr-1 text-gray-400" />{" "}
+                              {Number.isFinite(dist) && dist > 0
+                                ? `${dist.toFixed(1)} km`
+                                : "— km"}
+                            </span>
+                          );
+                        })()}
+                        {order.deliveredAt && (order.assignedAt || order.createdAt) && (
+                          <span className="flex items-center bg-gray-50 px-2 py-1 rounded border border-gray-100">
+                            <Clock size={12} className="mr-1 text-gray-400" />{" "}
+                            {Math.max(
+                              1,
+                              Math.round(
+                                (new Date(order.deliveredAt) -
+                                  new Date(order.assignedAt || order.createdAt)) /
+                                  60000,
+                              ),
+                            )}{" "}
+                            min
+                          </span>
+                        )}
                       </div>
                       <div className="flex items-center text-primary font-bold group-hover:underline self-end sm:self-auto">
                         View Details <ChevronRight size={14} className="ml-0.5" />

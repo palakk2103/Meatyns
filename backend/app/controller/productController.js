@@ -10,6 +10,7 @@ import {
 } from "../services/storeStatusService.js";
 import { handleResponse } from "../utils/helper.js";
 import { estimateBrowseDeliveryEta } from "../services/deliverySlotService.js";
+import { getDeliveryDistanceKm } from "../services/mapsRouteService.js";
 import { resolveDeliveryModeForSeller } from "../services/thirdPartyDelivery/cityDeliveryConfigService.js";
 import { getOrCreateFinanceSettings } from "../services/finance/financeSettingsService.js";
 import { slugify } from "../utils/slugify.js";
@@ -39,7 +40,7 @@ export const getLocationServiceability = async (req, res) => {
       return handleResponse(res, 400, "Valid lat and lng are required");
     }
     const selected = await resolveSelectedSellerForCustomer(coords.lat, coords.lng);
-    const distanceKm = selected ? Number(selected.distanceKm.toFixed(2)) : null;
+    let distanceKm = selected ? Number(selected.distanceKm.toFixed(2)) : null;
 
     // Tell the customer WHICH outlet their products come from, how far it is
     // and roughly how long delivery takes. Best-effort: never fail the
@@ -48,13 +49,24 @@ export const getLocationServiceability = async (req, res) => {
     if (selected) {
       try {
         const [sellerDoc, financeSettings] = await Promise.all([
-          Seller.findById(selected.sellerId).select(`_id shopName locality city ${STORE_STATUS_FIELDS}`).lean(),
+          Seller.findById(selected.sellerId).select(`_id shopName locality city location ${STORE_STATUS_FIELDS}`).lean(),
           getOrCreateFinanceSettings().catch(() => null),
         ]);
+        const sellerCoords = sellerDoc?.location?.coordinates;
+        if (Array.isArray(sellerCoords) && sellerCoords.length >= 2) {
+          const [sellerLng, sellerLat] = sellerCoords;
+          const roadKm = await getDeliveryDistanceKm(
+            { lat: Number(sellerLat), lng: Number(sellerLng) },
+            { lat: coords.lat, lng: coords.lng },
+          ).catch(() => null);
+          if (Number.isFinite(roadKm) && roadKm > 0) {
+            distanceKm = Number(roadKm.toFixed(2));
+          }
+        }
         const deliveryMode = await resolveDeliveryModeForSeller(selected.sellerId).catch(() => null);
         const eta = estimateBrowseDeliveryEta({
           thirdParty: deliveryMode?.mode === "THIRD_PARTY",
-          distanceKm: selected.distanceKm,
+          distanceKm: distanceKm ?? selected.distanceKm,
           sellerCity: sellerDoc?.city || null,
           deliveryConfig: financeSettings?.deliveryConfig || {},
         });

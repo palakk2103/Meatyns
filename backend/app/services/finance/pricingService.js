@@ -462,7 +462,29 @@ export function calculateCustomerDeliveryFee(distanceKm, deliverySettings, optio
   };
 }
 
-export function calculateRiderPayout(distanceKm, deliverySettings) {
+export function calculateRiderPayout(distanceKm, deliverySettings, options = {}) {
+  const delivery =
+    options?.delivery ||
+    (options?.sellerCity || options?.deliveryMethod || options?.zone
+      ? calculateCustomerDeliveryFee(distanceKm, deliverySettings, options)
+      : null);
+
+  if (delivery) {
+    const riderTotal = roundCurrency(delivery.deliveryFeeCharged ?? 0);
+    const riderBase = delivery.citySlabApplied
+      ? riderTotal
+      : roundCurrency(Math.min(delivery.baseFee ?? riderTotal, riderTotal));
+    const riderDistance = roundCurrency(Math.max(riderTotal - riderBase, 0));
+
+    return {
+      riderPayoutBase: riderBase,
+      riderPayoutDistance: riderDistance,
+      riderPayoutBonus: 0,
+      riderPayoutTotal: riderTotal,
+      roundedExtraKm: delivery.roundedExtraKm ?? 0,
+    };
+  }
+
   const mode =
     deliverySettings.deliveryPricingMode || DELIVERY_PRICING_MODE.DISTANCE_BASED;
   const actualDistance = Number(distanceKm || 0);
@@ -795,7 +817,12 @@ export async function generateOrderPaymentBreakdown({
     categoryById,
   });
   const delivery = calculateCustomerDeliveryFee(distanceKm, effectiveSettings, { deliveryMethod, zone, sellerCity });
-  const rider = calculateRiderPayout(distanceKm, effectiveSettings);
+  const rider = calculateRiderPayout(distanceKm, effectiveSettings, {
+    delivery,
+    deliveryMethod,
+    zone,
+    sellerCity,
+  });
 
   const normalizedDiscount = roundCurrency(discountTotal || 0);
   const normalizedTax = roundCurrency(taxTotal || 0);
