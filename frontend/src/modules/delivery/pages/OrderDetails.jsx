@@ -33,6 +33,16 @@ import {
   getCurrentPositionWithCache,
 } from "../utils/deliveryLastLocation";
 import { createSocketTokenReader } from "@core/utils/authStorage";
+
+const formatTelNumber = (rawPhone) => String(rawPhone || "").replace(/[^\d+]/g, "");
+
+const formatWhatsAppNumber = (rawPhone) => {
+  const digits = String(rawPhone || "").replace(/[^0-9]/g, "");
+  if (!digits) return "";
+  if (digits.length === 10) return `91${digits}`;
+  if (digits.length === 11 && digits.startsWith("0")) return `91${digits.slice(1)}`;
+  return digits;
+};
 import { STORAGE_KEYS } from "@core/utils/storage";
 import {
   getOrderSocket,
@@ -951,18 +961,22 @@ const OrderDetails = () => {
                       </p>
                     </div>
                   </div>
-                  {(isReturn ? order.address?.phone : order.seller?.phone) && (
-                    <Button
-                      variant="outline"
-                      size="icon"
-                      className="h-9 w-9"
-                      onClick={() =>
-                        (window.location.href = `tel:${isReturn ? order.address?.phone : order.seller?.phone}`)
-                      }
-                    >
-                      <Phone size={18} />
-                    </Button>
-                  )}
+                  {(() => {
+                    const pickupPhone = isReturn
+                      ? order.address?.phone || order.customer?.phone
+                      : order.seller?.phone;
+                    const tel = formatTelNumber(pickupPhone);
+                    if (!tel) return null;
+                    return (
+                      <a
+                        href={`tel:${tel}`}
+                        aria-label={isReturn ? "Call customer" : "Call store"}
+                        className="inline-flex items-center justify-center h-9 w-9 rounded-lg border border-gray-200 bg-white text-gray-700 hover:bg-gray-50 transition-colors no-underline"
+                      >
+                        <Phone size={18} />
+                      </a>
+                    );
+                  })()}
                 </div>
                 <div className="p-4">
                   <h3 className="font-bold text-lg mb-1">
@@ -1022,23 +1036,55 @@ const OrderDetails = () => {
                       </div>
                     </div>
                   </div>
-                  <div className="flex space-x-2">
-                    <Button variant="outline" size="icon" className="h-9 w-9">
-                      <MessageSquare size={18} />
-                    </Button>
-                    {(isReturn ? order.seller?.phone : order.address?.phone) && (
-                      <Button
-                        variant="outline"
-                        size="icon"
-                        className="h-9 w-9"
-                        onClick={() =>
-                          (window.location.href = `tel:${isReturn ? order.seller?.phone : order.address?.phone}`)
-                        }
-                      >
-                        <Phone size={18} />
-                      </Button>
-                    )}
-                  </div>
+                  {(() => {
+                    const dropPhone = isReturn
+                      ? order.seller?.phone
+                      : order.address?.phone || order.customer?.phone;
+                    const tel = formatTelNumber(dropPhone);
+                    const wa = formatWhatsAppNumber(dropPhone);
+                    return (
+                      <div className="flex space-x-2">
+                        {wa ? (
+                          <a
+                            href={`https://wa.me/${wa}`}
+                            target="_blank"
+                            rel="noreferrer"
+                            aria-label={isReturn ? "Message store on WhatsApp" : "Message customer on WhatsApp"}
+                            className="inline-flex items-center justify-center h-9 w-9 rounded-lg border border-gray-200 bg-white text-gray-700 hover:bg-gray-50 transition-colors no-underline"
+                          >
+                            <MessageSquare size={18} />
+                          </a>
+                        ) : (
+                          <Button
+                            variant="outline"
+                            size="icon"
+                            className="h-9 w-9"
+                            onClick={() => toast.error("Phone number not available")}
+                          >
+                            <MessageSquare size={18} />
+                          </Button>
+                        )}
+                        {tel ? (
+                          <a
+                            href={`tel:${tel}`}
+                            aria-label={isReturn ? "Call store" : "Call customer"}
+                            className="inline-flex items-center justify-center h-9 w-9 rounded-lg border border-gray-200 bg-white text-gray-700 hover:bg-gray-50 transition-colors no-underline"
+                          >
+                            <Phone size={18} />
+                          </a>
+                        ) : (
+                          <Button
+                            variant="outline"
+                            size="icon"
+                            className="h-9 w-9"
+                            onClick={() => toast.error("Phone number not available")}
+                          >
+                            <Phone size={18} />
+                          </Button>
+                        )}
+                      </div>
+                    );
+                  })()}
                 </div>
                 <div className="p-4">
                   <h3 className="font-bold text-lg mb-1">
