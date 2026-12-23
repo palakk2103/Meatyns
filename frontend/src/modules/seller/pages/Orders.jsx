@@ -1,5 +1,6 @@
 import { stripLeadingCode } from "@/core/utils/geocodeResult";
 import { useState, useMemo, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import Card from '@shared/components/ui/Card';
 import Button from '@shared/components/ui/Button';
 import Badge from '@shared/components/ui/Badge';
@@ -144,6 +145,9 @@ const Orders = () => {
                 items: (order.items || []).map((item, itemIdx) => ({
                     itemIndex: itemIdx,
                     name: item.name,
+                    variantName: item.variantName || '',
+                    unit: item.unit || '',
+                    unitValue: item.unitValue ?? null,
                     price: item.price,
                     qty: item.quantity,
                     image: item.image,
@@ -169,10 +173,13 @@ const Orders = () => {
                         .filter(Boolean)
                         .join(', ')
                     : '',
+                storeName: order.seller?.shopName || '',
                 storeAddress: [order.seller?.address, order.seller?.locality, order.seller?.city]
                     .filter(Boolean)
                     .filter((part, i, arr) => !arr.slice(0, i).some((q) => String(q).includes(part)))
                     .join(', '),
+                gstNumber: order.seller?.gstNumber || order.seller?.gst || '',
+                fssaiNumber: order.seller?.fssaiNumber || order.seller?.fssai || '',
                 storeLocation: Array.isArray(order.seller?.location?.coordinates)
                     ? { lat: order.seller.location.coordinates[1], lng: order.seller.location.coordinates[0] }
                     : null,
@@ -901,22 +908,23 @@ const Orders = () => {
                             </div>
                         )}
                     </AnimatePresence>
-                    <AnimatePresence>
-                        {isDetailsModalOpen && selectedOrder && (
-                            <div className="fixed inset-0 z-[100] flex items-stretch sm:items-center justify-center p-3 sm:p-6 lg:p-12">
-                                <motion.div
-                                    initial={{ opacity: 0 }}
-                                    animate={{ opacity: 1 }}
-                                    exit={{ opacity: 0 }}
-                                    className="fixed inset-0 bg-slate-900/40 backdrop-blur-md"
-                                    onClick={() => setIsDetailsModalOpen(false)}
-                                />
-                                <motion.div
-                                    initial={{ opacity: 0, scale: 0.95, y: 10 }}
-                                    animate={{ opacity: 1, scale: 1, y: 0 }}
-                                    exit={{ opacity: 0, scale: 0.95, y: 10 }}
-                                    className="w-full max-w-lg sm:max-w-2xl relative z-10 bg-white rounded-3xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]"
-                                >
+                    {typeof document !== 'undefined' && createPortal(
+                        <AnimatePresence>
+                            {isDetailsModalOpen && selectedOrder && (
+                                <div className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-6">
+                                    <motion.div
+                                        initial={{ opacity: 0 }}
+                                        animate={{ opacity: 1 }}
+                                        exit={{ opacity: 0 }}
+                                        className="fixed inset-0 bg-slate-900/40 backdrop-blur-md"
+                                        onClick={() => setIsDetailsModalOpen(false)}
+                                    />
+                                    <motion.div
+                                        initial={{ opacity: 0, scale: 0.95, y: 10 }}
+                                        animate={{ opacity: 1, scale: 1, y: 0 }}
+                                        exit={{ opacity: 0, scale: 0.95, y: 10 }}
+                                        className="w-full max-w-lg sm:max-w-2xl relative z-10 bg-white rounded-3xl shadow-2xl overflow-hidden flex flex-col max-h-[calc(100vh-2rem)] sm:max-h-[88vh]"
+                                    >
                                     {/* Modal Header */}
                                     <div className="flex items-center justify-between px-4 py-3 sm:px-6 sm:py-4 border-b border-slate-100">
                                         <div className="flex items-center space-x-3">
@@ -949,8 +957,93 @@ const Orders = () => {
                                         </button>
                                     </div>
 
-                                    <div className="px-4 py-4 sm:px-6 sm:py-5 overflow-y-auto scrollbar-hide flex-1">
-                                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6 mb-6 sm:mb-8">
+                                    <div
+                                        data-lenis-prevent
+                                        data-lenis-prevent-wheel
+                                        data-lenis-prevent-touch
+                                        className="px-4 py-4 sm:px-6 sm:py-5 overflow-y-auto overscroll-contain min-h-0 flex-1"
+                                    >
+                                        <div className="mb-5">
+                                            <h4 className="text-xs font-black text-slate-600 uppercase tracking-widest mb-3">Items Ordered ({selectedOrder.items.length})</h4>
+                                            <div className="space-y-2.5">
+                                                {selectedOrder.items.map((item, idx) => {
+                                                    const isUnavailable = item.status === 'UNAVAILABLE';
+                                                    const canMarkUnavailable =
+                                                        !isUnavailable &&
+                                                        ['pending', 'confirmed', 'packed'].includes(
+                                                            String(selectedOrder.status || '').toLowerCase()
+                                                        );
+                                                    const variantLabel =
+                                                        item.variantName ||
+                                                        (item.unitValue && item.unit
+                                                            ? `${item.unitValue} ${item.unit}`
+                                                            : item.unit || '');
+
+                                                    return (
+                                                        <div key={idx} className={cn(
+                                                            "flex items-center justify-between p-3 rounded-2xl group transition-all ring-1",
+                                                            isUnavailable
+                                                                ? "bg-rose-50/40 ring-rose-200/60"
+                                                                : "bg-slate-50/70 ring-slate-200/70 hover:shadow-sm"
+                                                        )}>
+                                                            <div className="flex items-center gap-3 min-w-0">
+                                                                <div className="h-12 w-12 rounded-xl overflow-hidden bg-white ring-1 ring-slate-200 shrink-0">
+                                                                    <img src={item.image} alt={item.name} className="h-full w-full object-cover" />
+                                                                </div>
+                                                                <div className="min-w-0">
+                                                                    <div className="flex items-center gap-2">
+                                                                        <p className={cn(
+                                                                            "text-xs font-bold truncate",
+                                                                            isUnavailable ? "text-slate-400 line-through" : "text-slate-900"
+                                                                        )}>{item.name}</p>
+                                                                        {isUnavailable && (
+                                                                            <span className="px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider bg-rose-100 text-rose-700 shrink-0">
+                                                                                Out of Stock
+                                                                            </span>
+                                                                        )}
+                                                                    </div>
+                                                                    <p className="text-xs font-semibold text-slate-600 mt-1 flex flex-wrap items-center gap-1.5">
+                                                                        {variantLabel ? (
+                                                                            <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-white border border-slate-200 text-slate-900 font-bold text-[11px]">
+                                                                                {variantLabel} × {item.qty}
+                                                                            </span>
+                                                                        ) : (
+                                                                            <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-white border border-slate-200 text-slate-900 font-bold text-[11px]">
+                                                                                Qty: {item.qty}
+                                                                            </span>
+                                                                        )}
+                                                                        <span>₹{Number(item.price || 0).toFixed(2)} × {item.qty}</span>
+                                                                    </p>
+                                                                    {isUnavailable && item.refundAmount > 0 && (
+                                                                        <p className="text-[10px] font-bold text-emerald-600 mt-0.5">
+                                                                            ✓ Refunded: ₹{Number(item.refundAmount).toFixed(2)}
+                                                                        </p>
+                                                                    )}
+                                                                </div>
+                                                            </div>
+                                                            <div className="text-right flex flex-col items-end gap-1.5 shrink-0 ml-3">
+                                                                <p className={cn(
+                                                                    "text-xs font-black",
+                                                                    isUnavailable ? "text-slate-400 line-through" : "text-slate-900"
+                                                                )}>₹{(Number(item.price || 0) * Number(item.qty || 0)).toFixed(2)}</p>
+
+                                                                {canMarkUnavailable && (
+                                                                    <button
+                                                                        type="button"
+                                                                        onClick={() => handleOpenUnavailableModal(selectedOrder, item, idx)}
+                                                                        className="px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 rounded-lg transition-all"
+                                                                    >
+                                                                        Mark Out of Stock
+                                                                    </button>
+                                                                )}
+                                                            </div>
+                                                        </div>
+                                                    );
+                                                })}
+                                            </div>
+                                        </div>
+
+                                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5">
                                             <div className="space-y-3 sm:space-y-4">
                                                 <div>
                                                     <div className="flex items-center justify-between gap-2 mb-2">
@@ -1087,68 +1180,6 @@ const Orders = () => {
                                                 </div>
                                             </div>
                                         </div>
-
-                                        <h4 className="text-xs font-black text-slate-600 uppercase tracking-widest mb-3 sm:mb-4">Items Ordered ({selectedOrder.items.length})</h4>
-                                        <div className="space-y-3 max-h-52 sm:max-h-64 overflow-y-auto pr-1">
-                                            {selectedOrder.items.map((item, idx) => {
-                                                const isUnavailable = item.status === 'UNAVAILABLE';
-                                                const canMarkUnavailable =
-                                                    !isUnavailable &&
-                                                    ['pending', 'confirmed', 'packed'].includes(
-                                                        String(selectedOrder.status || '').toLowerCase()
-                                                    );
-
-                                                return (
-                                                    <div key={idx} className={cn(
-                                                        "flex items-center justify-between p-3 rounded-2xl group transition-all ring-1",
-                                                        isUnavailable
-                                                            ? "bg-rose-50/40 ring-rose-200/60"
-                                                            : "bg-white ring-slate-100 hover:shadow-md"
-                                                    )}>
-                                                        <div className="flex items-center gap-4">
-                                                            <div className="h-12 w-12 rounded-xl overflow-hidden bg-slate-50 ring-1 ring-slate-200 shrink-0">
-                                                                <img src={item.image} alt={item.name} className="h-full w-full object-cover group-hover:scale-110 transition-transform duration-500" />
-                                                            </div>
-                                                            <div>
-                                                                <div className="flex items-center gap-2">
-                                                                    <p className={cn(
-                                                                        "text-xs font-bold",
-                                                                        isUnavailable ? "text-slate-400 line-through" : "text-slate-900"
-                                                                    )}>{item.name}</p>
-                                                                    {isUnavailable && (
-                                                                        <span className="px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider bg-rose-100 text-rose-700">
-                                                                            Out of Stock
-                                                                        </span>
-                                                                    )}
-                                                                </div>
-                                                                <p className="text-xs font-semibold text-slate-600 mt-0.5">₹{Number(item.price || 0).toFixed(2)} × {item.qty}</p>
-                                                                {isUnavailable && item.refundAmount > 0 && (
-                                                                    <p className="text-[10px] font-bold text-emerald-600 mt-0.5">
-                                                                        ✓ Refunded: ₹{Number(item.refundAmount).toFixed(2)}
-                                                                    </p>
-                                                                )}
-                                                            </div>
-                                                        </div>
-                                                        <div className="text-right flex flex-col items-end gap-1.5">
-                                                            <p className={cn(
-                                                                "text-xs font-black",
-                                                                isUnavailable ? "text-slate-400 line-through" : "text-slate-900"
-                                                            )}>₹{(Number(item.price || 0) * Number(item.qty || 0)).toFixed(2)}</p>
-
-                                                            {canMarkUnavailable && (
-                                                                <button
-                                                                    type="button"
-                                                                    onClick={() => handleOpenUnavailableModal(selectedOrder, item, idx)}
-                                                                    className="px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 rounded-lg transition-all"
-                                                                >
-                                                                    Mark Out of Stock
-                                                                </button>
-                                                            )}
-                                                        </div>
-                                                    </div>
-                                                );
-                                            })}
-                                        </div>
                                     </div>
 
                                     {/* Modal Footer */}
@@ -1205,7 +1236,9 @@ const Orders = () => {
                                 </motion.div>
                             </div>
                         )}
-                    </AnimatePresence>
+                    </AnimatePresence>,
+                    document.body
+                )}
 
                     {/* Partial Order Fulfillment & Item Refund Modal */}
                     <AnimatePresence>

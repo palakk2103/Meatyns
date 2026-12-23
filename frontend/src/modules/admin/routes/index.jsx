@@ -1,5 +1,6 @@
 import React, { useEffect } from "react";
 import { Routes, Route, Navigate } from "react-router-dom";
+import { lazyWithRetry } from "@core/utils/lazyWithRetry";
 import DashboardLayout from "@shared/layout/DashboardLayout";
 import { useSupportUnread } from "@core/context/SupportUnreadContext";
 import { setActiveRole, ROLES } from "@core/auth/activeRoleStore";
@@ -30,94 +31,94 @@ import {
 } from "lucide-react";
 import { useAuth } from "@core/context/AuthContext";
 
-const Dashboard = React.lazy(() => import("../pages/Dashboard"));
-const CategoryManagement = React.lazy(
+const Dashboard = lazyWithRetry(() => import("../pages/Dashboard"));
+const CategoryManagement = lazyWithRetry(
   () => import("../pages/CategoryManagement"),
 );
-const HeaderCategories = React.lazy(
+const HeaderCategories = lazyWithRetry(
   () => import("../pages/categories/HeaderCategories"),
 );
-const Level2Categories = React.lazy(
+const Level2Categories = lazyWithRetry(
   () => import("../pages/categories/Level2Categories"),
 );
-const SubCategories = React.lazy(
+const SubCategories = lazyWithRetry(
   () => import("../pages/categories/SubCategories"),
 );
-const CategoryHierarchy = React.lazy(
+const CategoryHierarchy = lazyWithRetry(
   () => import("../pages/categories/CategoryHierarchy"),
 );
-const ProductManagement = React.lazy(
+const ProductManagement = lazyWithRetry(
   () => import("../pages/ProductManagement"),
 );
-const ActiveSellers = React.lazy(() => import("../pages/ActiveSellers"));
-const PendingSellers = React.lazy(() => import("../pages/PendingSellers"));
-const SellerLocations = React.lazy(() => import("../pages/SellerLocations"));
-const ActiveDeliveryBoys = React.lazy(
+const ActiveSellers = lazyWithRetry(() => import("../pages/ActiveSellers"));
+const PendingSellers = lazyWithRetry(() => import("../pages/PendingSellers"));
+const SellerLocations = lazyWithRetry(() => import("../pages/SellerLocations"));
+const ActiveDeliveryBoys = lazyWithRetry(
   () => import("../pages/ActiveDeliveryBoys"),
 );
-const PendingDeliveryBoys = React.lazy(
+const PendingDeliveryBoys = lazyWithRetry(
   () => import("../pages/PendingDeliveryBoys"),
 );
-const DeliveryFunds = React.lazy(() => import("../pages/DeliveryFunds"));
-const AdminWallet = React.lazy(() => import("../pages/AdminWallet"));
-const WithdrawalRequests = React.lazy(
+const DeliveryFunds = lazyWithRetry(() => import("../pages/DeliveryFunds"));
+const AdminWallet = lazyWithRetry(() => import("../pages/AdminWallet"));
+const WithdrawalRequests = lazyWithRetry(
   () => import("../pages/WithdrawalRequests"),
 );
-const SellerTransactions = React.lazy(
+const SellerTransactions = lazyWithRetry(
   () => import("../pages/SellerTransactions"),
 );
-const CashCollection = React.lazy(() => import("../pages/CashCollection"));
-const SellerCodCash = React.lazy(() => import("../pages/SellerCodCash"));
-const CustomerManagement = React.lazy(
+const CashCollection = lazyWithRetry(() => import("../pages/CashCollection"));
+const SellerCodCash = lazyWithRetry(() => import("../pages/SellerCodCash"));
+const CustomerManagement = lazyWithRetry(
   () => import("../pages/CustomerManagement"),
 );
-const CustomerDetail = React.lazy(() => import("../pages/CustomerDetail"));
-const UserManagement = React.lazy(() => import("../pages/UserManagement"));
-const Profile = React.lazy(() => import("@/pages/Profile"));
-const FAQManagement = React.lazy(() => import("../pages/FAQManagement"));
-const OrdersList = React.lazy(() => import("../pages/OrdersList"));
-const OrderDetail = React.lazy(() => import("../pages/OrderDetail"));
-const Returns = React.lazy(() => import("../pages/Returns"));
-const SellerDetail = React.lazy(() => import("../pages/SellerDetail"));
-const SupportTickets = React.lazy(() => import("../pages/SupportTickets"));
-const ReviewModeration = React.lazy(() => import("../pages/ReviewModeration"));
-const FleetTracking = React.lazy(() => import("../pages/FleetTracking"));
-const CouponManagement = React.lazy(() => import("../pages/CouponManagement"));
-const ContentManager = React.lazy(() => import("../pages/ContentManager"));
-const HeroCategoriesPerPage = React.lazy(() => import("../pages/HeroCategoriesPerPage"));
-const NotificationComposer = React.lazy(
+const CustomerDetail = lazyWithRetry(() => import("../pages/CustomerDetail"));
+const UserManagement = lazyWithRetry(() => import("../pages/UserManagement"));
+const Profile = lazyWithRetry(() => import("@/pages/Profile"));
+const FAQManagement = lazyWithRetry(() => import("../pages/FAQManagement"));
+const OrdersList = lazyWithRetry(() => import("../pages/OrdersList"));
+const OrderDetail = lazyWithRetry(() => import("../pages/OrderDetail"));
+const Returns = lazyWithRetry(() => import("../pages/Returns"));
+const SellerDetail = lazyWithRetry(() => import("../pages/SellerDetail"));
+const SupportTickets = lazyWithRetry(() => import("../pages/SupportTickets"));
+const ReviewModeration = lazyWithRetry(() => import("../pages/ReviewModeration"));
+const FleetTracking = lazyWithRetry(() => import("../pages/FleetTracking"));
+const CouponManagement = lazyWithRetry(() => import("../pages/CouponManagement"));
+const ContentManager = lazyWithRetry(() => import("../pages/ContentManager"));
+const HeroCategoriesPerPage = lazyWithRetry(() => import("../pages/HeroCategoriesPerPage"));
+const NotificationComposer = lazyWithRetry(
   () => import("../pages/NotificationComposer"),
 );
-const OffersManagement = React.lazy(
+const OffersManagement = lazyWithRetry(
   () => import("../pages/OffersManagement"),
 );
-const FlashDealsManagement = React.lazy(
+const FlashDealsManagement = lazyWithRetry(
   () => import("../pages/FlashDealsManagement"),
 );
-const OfferSectionsManagement = React.lazy(
+const OfferSectionsManagement = lazyWithRetry(
   () => import("../pages/OfferSectionsManagement"),
 );
-const ShopByStoreManagement = React.lazy(
+const ShopByStoreManagement = lazyWithRetry(
   () => import("../pages/ShopByStoreManagement"),
 );
-const AdminSettings = React.lazy(() => import("../pages/AdminSettings"));
-const EnvSettings = React.lazy(() => import("../pages/EnvSettings"));
-const AdminProfile = React.lazy(() => import("../pages/AdminProfile"));
-const MetaAdsManager = React.lazy(() => import("../pages/metaAds/MetaAdsManager"));
+const AdminSettings = lazyWithRetry(() => import("../pages/AdminSettings"));
+const EnvSettings = lazyWithRetry(() => import("../pages/EnvSettings"));
+const AdminProfile = lazyWithRetry(() => import("../pages/AdminProfile"));
+const MetaAdsManager = lazyWithRetry(() => import("../pages/metaAds/MetaAdsManager"));
 // [DISABLED - subscriptions] To restore: uncomment this and the /subscriptions route below.
-// const SubscriptionsManagement = React.lazy(() => import("../pages/SubscriptionsManagement"));
-const ReferralsManagement = React.lazy(() => import("../pages/ReferralsManagement"));
-const RecipesManagement = React.lazy(() => import("../pages/RecipesManagement"));
-const CombosManagement = React.lazy(() => import("../pages/CombosManagement"));
-const DeliveryManagement = React.lazy(() => import("../pages/DeliveryManagement"));
-const GalleryManagement = React.lazy(() => import("../pages/GalleryManagement"));
-const DailyCarcassReport = React.lazy(() => import("../pages/DailyCarcassReport"));
-const StoreProducts = React.lazy(() => import("../pages/StoreProducts"));
-const CityPricing = React.lazy(() => import("../pages/CityPricing"));
-const CityDeliveryMethod = React.lazy(() => import("../pages/CityDeliveryMethod"));
-const CityCodRules = React.lazy(() => import("../pages/CityCodRules"));
-const StoreStatus = React.lazy(() => import("../pages/StoreStatus"));
-const SalesReport = React.lazy(() => import("../pages/SalesReport"));
+// const SubscriptionsManagement = lazyWithRetry(() => import("../pages/SubscriptionsManagement"));
+const ReferralsManagement = lazyWithRetry(() => import("../pages/ReferralsManagement"));
+const RecipesManagement = lazyWithRetry(() => import("../pages/RecipesManagement"));
+const CombosManagement = lazyWithRetry(() => import("../pages/CombosManagement"));
+const DeliveryManagement = lazyWithRetry(() => import("../pages/DeliveryManagement"));
+const GalleryManagement = lazyWithRetry(() => import("../pages/GalleryManagement"));
+const DailyCarcassReport = lazyWithRetry(() => import("../pages/DailyCarcassReport"));
+const StoreProducts = lazyWithRetry(() => import("../pages/StoreProducts"));
+const CityPricing = lazyWithRetry(() => import("../pages/CityPricing"));
+const CityDeliveryMethod = lazyWithRetry(() => import("../pages/CityDeliveryMethod"));
+const CityCodRules = lazyWithRetry(() => import("../pages/CityCodRules"));
+const StoreStatus = lazyWithRetry(() => import("../pages/StoreStatus"));
+const SalesReport = lazyWithRetry(() => import("../pages/SalesReport"));
 
 const navItems = [
   {
@@ -309,7 +310,7 @@ const navItems = [
   { label: "System Settings", path: "/admin/env", icon: Terminal, color: "dark", roles: ["super_admin", "admin"] },
 ];
 
-const BillingCharges = React.lazy(() => import("../pages/BillingCharges"));
+const BillingCharges = lazyWithRetry(() => import("../pages/BillingCharges"));
 
 const AdminRoutes = () => {
   useEffect(() => {

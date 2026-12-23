@@ -1,4 +1,5 @@
-import React, { lazy, useMemo, useEffect, Suspense } from 'react';
+import React, { useMemo, useEffect, Suspense } from 'react';
+import { lazyWithRetry as lazy } from '@core/utils/lazyWithRetry';
 import { createBrowserRouter, RouterProvider, Outlet, Navigate, useLocation } from 'react-router-dom';
 import ProtectedRoute from '../guards/ProtectedRoute';
 import RoleGuard from '../guards/RoleGuard';

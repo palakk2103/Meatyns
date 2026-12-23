@@ -792,7 +792,18 @@ const OrderDetails = () => {
                         </div>
                         <div className="flex-1 min-w-0">
                           <p className="text-sm font-bold text-white truncate">{item.name}</p>
-                          <p className="text-[10px] text-brand-200 font-medium">Qty: {item.quantity}</p>
+                          <p className="text-[10px] text-brand-200 font-medium">
+                            {(() => {
+                              const variantLabel =
+                                item.variantName ||
+                                (item.unitValue && item.unit
+                                  ? `${item.unitValue} ${item.unit}`
+                                  : item.unit || "");
+                              return variantLabel
+                                ? `${variantLabel} × ${item.quantity}`
+                                : `Qty: ${item.quantity}`;
+                            })()}
+                          </p>
                         </div>
                       </div>
                     ))}
@@ -1150,7 +1161,21 @@ const OrderDetails = () => {
                         <span className="font-bold text-gray-500 mr-3 text-xs w-6 bg-white border border-gray-200 text-center rounded py-0.5">
                           x{item.quantity}
                         </span>
-                        <span className="text-gray-800 font-medium">{item.name}</span>
+                        <div>
+                          <span className="text-gray-800 font-medium block">{item.name}</span>
+                          {(() => {
+                            const variantLabel =
+                              item.variantName ||
+                              (item.unitValue && item.unit
+                                ? `${item.unitValue} ${item.unit}`
+                                : item.unit || "");
+                            return variantLabel ? (
+                              <span className="text-[11px] font-semibold text-gray-500">
+                                {variantLabel} × {item.quantity}
+                              </span>
+                            ) : null;
+                          })()}
+                        </div>
                       </div>
                       <span className="font-bold text-gray-600">Rs.{item.price * item.quantity}</span>
                     </div>

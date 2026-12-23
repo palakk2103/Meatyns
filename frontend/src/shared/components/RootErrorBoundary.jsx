@@ -1,7 +1,8 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { useRouteError, useNavigate, isRouteErrorResponse } from 'react-router-dom';
 import { ShoppingBag, RefreshCw, Home, AlertCircle } from 'lucide-react';
 import { useSettings } from '@core/context/SettingsContext';
+import { isChunkLoadError, reloadOnceForChunkError } from '@core/utils/lazyWithRetry';
 
 const RootErrorBoundary = () => {
     const error = useRouteError();
@@ -10,10 +11,20 @@ const RootErrorBoundary = () => {
     const appName = settings?.appName || 'App';
     console.error('Route Error:', error);
 
+    const isChunkErr = isChunkLoadError(error);
+
+    useEffect(() => {
+        if (isChunkErr) {
+            reloadOnceForChunkError();
+        }
+    }, [isChunkErr]);
+
     let errorMessage = "An unexpected error occurred.";
     let errorStatus = 500;
 
-    if (isRouteErrorResponse(error)) {
+    if (isChunkErr) {
+        errorMessage = "A new version of the app is available. Please tap Refresh Page to load the latest update.";
+    } else if (isRouteErrorResponse(error)) {
         errorStatus = error.status;
         errorMessage = error.statusText || error.data?.message || errorMessage;
     } else if (error instanceof Error) {

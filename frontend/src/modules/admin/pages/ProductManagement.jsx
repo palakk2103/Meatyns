@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import Card from '@shared/components/ui/Card';
 import Badge from '@shared/components/ui/Badge';
@@ -1151,25 +1152,29 @@ const ProductManagement = ({ startWithAdd = false }) => {
             </Card>
 
             {/* Super Detailed Modal */}
-            <AnimatePresence>
-                {isProductModalOpen && (
-                    <div
-                        className="fixed inset-0 z-[100] flex items-center justify-center p-4 lg:p-12 overflow-hidden overscroll-contain touch-pan-y"
-                        onWheelCapture={(e) => e.stopPropagation()}
-                    >
-                        <motion.div
-                            initial={{ opacity: 0 }}
-                            animate={{ opacity: 1 }}
-                            exit={{ opacity: 0 }}
-                            className="fixed inset-0 bg-slate-900/40 backdrop-blur-md"
-                            onClick={() => setIsProductModalOpen(false)}
-                        />
-                        <motion.div
-                            initial={{ opacity: 0, scale: 0.95, y: 10 }}
-                            animate={{ opacity: 1, scale: 1, y: 0 }}
-                            exit={{ opacity: 0, scale: 0.95, y: 10 }}
-                            className="w-full max-w-5xl relative z-10 bg-white rounded-xl shadow-2xl overflow-hidden flex flex-col"
+            {typeof document !== 'undefined' && createPortal(
+                <AnimatePresence>
+                    {isProductModalOpen && (
+                        <div
+                            data-lenis-prevent
+                            data-lenis-prevent-wheel
+                            data-lenis-prevent-touch
+                            className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-6 overflow-hidden overscroll-contain touch-pan-y"
+                            onWheelCapture={(e) => e.stopPropagation()}
                         >
+                            <motion.div
+                                initial={{ opacity: 0 }}
+                                animate={{ opacity: 1 }}
+                                exit={{ opacity: 0 }}
+                                className="fixed inset-0 bg-slate-900/40 backdrop-blur-md"
+                                onClick={() => setIsProductModalOpen(false)}
+                            />
+                            <motion.div
+                                initial={{ opacity: 0, scale: 0.95, y: 10 }}
+                                animate={{ opacity: 1, scale: 1, y: 0 }}
+                                exit={{ opacity: 0, scale: 0.95, y: 10 }}
+                                className="w-full max-w-5xl max-h-[calc(100vh-2rem)] sm:max-h-[90vh] relative z-10 bg-white rounded-2xl shadow-2xl overflow-hidden flex flex-col"
+                            >
                             {/* Modal Header */}
                             <div className="flex items-center justify-between p-6 border-b border-slate-100">
                                 <div className="flex items-center space-x-3">
@@ -1192,7 +1197,7 @@ const ProductManagement = ({ startWithAdd = false }) => {
                                 </button>
                             </div>
 
-                            <div className="flex flex-col lg:flex-row flex-1 min-h-0 min-h-[400px] max-h-[calc(100vh-200px)] overflow-hidden">
+                            <div className="flex flex-col lg:flex-row flex-1 min-h-0 overflow-hidden">
                                 {/* Modal Sidebar Tabs */}
                                 <div className="lg:w-1/4 bg-slate-50/50 border-r border-slate-100 p-4 space-y-1 overflow-y-auto overscroll-contain scrollbar-hide min-h-0">
                                     {[
@@ -2046,7 +2051,9 @@ const ProductManagement = ({ startWithAdd = false }) => {
                         </motion.div>
                     </div>
                 )}
-            </AnimatePresence>
+            </AnimatePresence>,
+            document.body
+            )}
 
             <Modal
                 isOpen={isRejectModalOpen}

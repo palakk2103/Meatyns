@@ -3,6 +3,17 @@ import ReactDOM from 'react-dom/client';
 import App from './App';
 import './index.css';
 import { ensureStorageSchema } from '@core/utils/storage';
+import { reloadOnceForChunkError } from '@core/utils/lazyWithRetry';
+
+// Auto-recover when Vite fails to preload a stale chunk after a new deploy.
+try {
+    window.addEventListener('vite:preloadError', (event) => {
+        event?.preventDefault?.();
+        reloadOnceForChunkError();
+    });
+} catch {
+    // Ignore in non-browser environments
+}
 
 // Wipe legacy persisted blobs from previous schema versions on the very first
 // load after a deploy. Runs synchronously before React mounts so no component

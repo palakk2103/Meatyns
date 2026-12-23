@@ -1,5 +1,6 @@
 import React, { useEffect } from "react";
 import { Routes, Route, Navigate } from "react-router-dom";
+import { lazyWithRetry } from "@core/utils/lazyWithRetry";
 import DashboardLayout from "@shared/layout/DashboardLayout";
 import { setActiveRole, ROLES } from "@core/auth/activeRoleStore";
 import Orders from "../pages/Orders";
@@ -22,34 +23,34 @@ import {
   // HiOutlineDocumentArrowUp,
 } from "react-icons/hi2";
 
-const Dashboard = React.lazy(() => import("../pages/Dashboard"));
+const Dashboard = lazyWithRetry(() => import("../pages/Dashboard"));
 // Sellers only switch products ON/OFF; admin adds/edits products, prices and stock.
 // [DISABLED - seller product editing] Old seller product pages. The files are
 // kept; to bring them back, uncomment these imports, the menu items and the
 // routes marked "[DISABLED - seller product editing]" below.
-// const ProductManagement = React.lazy(
+// const ProductManagement = lazyWithRetry(
 //   () => import("../pages/ProductManagement"),
 // );
-// const StockManagement = React.lazy(() => import("../pages/StockManagement"));
-// const AddProduct = React.lazy(() => import("../pages/AddProduct"));
-// const BulkUploadProducts = React.lazy(
+// const StockManagement = lazyWithRetry(() => import("../pages/StockManagement"));
+// const AddProduct = lazyWithRetry(() => import("../pages/AddProduct"));
+// const BulkUploadProducts = lazyWithRetry(
 //   () => import("../pages/BulkUploadProducts"),
 // );
-const ProductAvailability = React.lazy(() => import("../pages/ProductAvailability"));
-const StoreTiming = React.lazy(() => import("../pages/StoreTiming"));
-const DeliveryMethod = React.lazy(() => import("../pages/DeliveryMethod"));
-const CodRules = React.lazy(() => import("../pages/CodRules"));
-const SalesReport = React.lazy(() => import("../pages/SalesReport"));
-const DailyStock = React.lazy(() => import("../pages/DailyStock"));
+const ProductAvailability = lazyWithRetry(() => import("../pages/ProductAvailability"));
+const StoreTiming = lazyWithRetry(() => import("../pages/StoreTiming"));
+const DeliveryMethod = lazyWithRetry(() => import("../pages/DeliveryMethod"));
+const CodRules = lazyWithRetry(() => import("../pages/CodRules"));
+const SalesReport = lazyWithRetry(() => import("../pages/SalesReport"));
+const DailyStock = lazyWithRetry(() => import("../pages/DailyStock"));
 // Note: Orders is imported eagerly above to avoid dynamic import issues
-const Returns = React.lazy(() => import("../pages/Returns"));
-const Earnings = React.lazy(() => import("../pages/Earnings"));
-const Analytics = React.lazy(() => import("../pages/Analytics"));
-const Transactions = React.lazy(() => import("../pages/Transactions"));
-const DeliveryTracking = React.lazy(() => import("../pages/DeliveryTracking"));
-const Profile = React.lazy(() => import("../pages/Profile"));
-const Withdrawals = React.lazy(() => import("../pages/Withdrawals"));
-const CodCash = React.lazy(() => import("../pages/CodCash"));
+const Returns = lazyWithRetry(() => import("../pages/Returns"));
+const Earnings = lazyWithRetry(() => import("../pages/Earnings"));
+const Analytics = lazyWithRetry(() => import("../pages/Analytics"));
+const Transactions = lazyWithRetry(() => import("../pages/Transactions"));
+const DeliveryTracking = lazyWithRetry(() => import("../pages/DeliveryTracking"));
+const Profile = lazyWithRetry(() => import("../pages/Profile"));
+const Withdrawals = lazyWithRetry(() => import("../pages/Withdrawals"));
+const CodCash = lazyWithRetry(() => import("../pages/CodCash"));
 
 const navItems = [
   { label: "Dashboard", path: "/seller", icon: HiOutlineSquares2X2, end: true },

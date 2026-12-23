@@ -14,29 +14,64 @@ function formatMoney(amount) {
     return `Rs. ${Number(amount || 0).toFixed(2)}`;
 }
 
+function getItemVariantLabel(item) {
+    if (item?.variantName) return String(item.variantName).trim();
+    if (item?.unitValue && item?.unit) return `${item.unitValue} ${item.unit}`.trim();
+    return item?.unit ? String(item.unit).trim() : '';
+}
+
+function getPaymentSummary(order) {
+    const isPaid = Boolean(order?.paymentInfo?.isPaid);
+    const isCod = Boolean(order?.paymentInfo?.isCod) || /cod|cash/i.test(String(order?.payment || ''));
+    const statusBadge = isPaid ? 'PAID' : isCod ? 'COD' : 'PENDING';
+    const paymentLine = isPaid
+        ? `Paid via Online${order?.gatewayPaymentId ? ` (Txn: ${order.gatewayPaymentId})` : ''}`
+        : isCod
+        ? 'Cash on Delivery (Pay on Delivery)'
+        : String(order?.payment || 'Payment Pending');
+    return { statusBadge, paymentLine };
+}
+
+function getTotalPacketsQty(items = []) {
+    return items.reduce((sum, item) => {
+        if (item?.status === 'UNAVAILABLE') return sum;
+        return sum + Number(item?.qty || 0);
+    }, 0);
+}
+
 /**
  * Opens a clean print-ready invoice window and triggers the browser print dialog
- * (works with both A4 and thermal receipt printers).
+ * (works with both A4 and 80mm thermal receipt printers).
  */
 export function printSellerOrderBill(order) {
     if (!order) return false;
     const printWin = window.open('', '_blank', 'width=800,height=900');
     if (!printWin) return false;
 
+    const { statusBadge, paymentLine } = getPaymentSummary(order);
+    const totalQty = getTotalPacketsQty(order.items);
     const extraRows = order.bill ? getOrderBillExtraRows(order.bill) : [];
+
     const itemsHtml = (order.items || [])
         .map((item) => {
             const isUnavailable = item.status === 'UNAVAILABLE';
             const lineTotal = isUnavailable ? 0 : Number(item.price || 0) * Number(item.qty || 0);
+            const variantLabel = getItemVariantLabel(item);
+            const variantLine = variantLabel
+                ? `<div class="variant">(${escapeHtml(variantLabel)})</div>`
+                : '';
             return `
                 <tr class="${isUnavailable ? 'unavailable' : ''}">
                     <td>
-                        ${escapeHtml(item.name)}
-                        ${isUnavailable ? '<span class="tag">OUT OF STOCK</span>' : ''}
+                        <div class="item-name">
+                            ${escapeHtml(item.name)}
+                            ${isUnavailable ? '<span class="tag">OUT OF STOCK</span>' : ''}
+                        </div>
+                        ${variantLine}
                     </td>
                     <td class="num">${Number(item.qty || 0)}</td>
-                    <td class="num">₹${Number(item.price || 0).toFixed(2)}</td>
-                    <td class="num">₹${lineTotal.toFixed(2)}</td>
+                    <td class="num">${Number(item.price || 0).toFixed(2)}</td>
+                    <td class="num">${lineTotal.toFixed(2)}</td>
                 </tr>
             `;
         })
@@ -60,53 +95,53 @@ export function printSellerOrderBill(order) {
     <title>Bill - #${escapeHtml(order.id)}</title>
     <style>
         * { box-sizing: border-box; font-family: Arial, Helvetica, sans-serif; }
-        body { margin: 24px; color: #0f172a; font-size: 13px; }
-        .header { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #0f172a; padding-bottom: 12px; margin-bottom: 16px; }
-        .brand { font-size: 20px; font-weight: 800; letter-spacing: 0.5px; }
-        .muted { color: #475569; font-size: 12px; margin-top: 2px; }
-        .meta { text-align: right; }
-        .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px; }
-        .box { border: 1px solid #cbd5e1; border-radius: 6px; padding: 10px 12px; }
-        .box-title { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.8px; color: #475569; margin-bottom: 6px; }
-        table { width: 100%; border-collapse: collapse; margin-bottom: 16px; }
-        th, td { border-bottom: 1px solid #e2e8f0; padding: 8px 6px; text-align: left; }
-        th { font-size: 11px; text-transform: uppercase; color: #475569; border-bottom: 2px solid #cbd5e1; }
+        body { margin: 16px auto; max-width: 420px; color: #0f172a; font-size: 13px; }
+        .center { text-align: center; }
+        .brand { font-size: 22px; font-weight: 900; letter-spacing: 0.5px; }
+        .status-badge { display: inline-block; margin-top: 4px; padding: 2px 10px; font-size: 11px; font-weight: 800; border: 1.5px solid #0f172a; border-radius: 4px; letter-spacing: 0.8px; }
+        .store-name { font-size: 14px; font-weight: 800; margin-top: 6px; }
+        .muted { color: #334155; font-size: 11.5px; margin-top: 2px; line-height: 1.35; }
+        .divider { border-top: 1.5px solid #0f172a; margin: 10px 0; }
+        .divider-dashed { border-top: 1px dashed #64748b; margin: 8px 0; }
+        .meta-row { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; margin-top: 3px; }
+        table { width: 100%; border-collapse: collapse; margin: 6px 0; }
+        th, td { padding: 6px 3px; text-align: left; vertical-align: top; }
+        th { font-size: 11px; text-transform: uppercase; color: #0f172a; border-top: 1.5px solid #0f172a; border-bottom: 1.5px solid #0f172a; }
         .num { text-align: right; white-space: nowrap; }
+        .item-name { font-weight: 700; font-size: 12.5px; }
+        .variant { font-size: 11.5px; color: #334155; margin-top: 1px; font-weight: 600; }
         .unavailable td { color: #94a3b8; text-decoration: line-through; }
-        .tag { display: inline-block; margin-left: 6px; font-size: 9px; font-weight: 700; padding: 1px 5px; border: 1px solid #e11d48; color: #e11d48; border-radius: 4px; text-decoration: none; }
-        .summary { width: 280px; margin-left: auto; border: 1px solid #cbd5e1; border-radius: 6px; padding: 10px 12px; }
-        .summary-row { display: flex; justify-content: space-between; margin-bottom: 6px; font-size: 12px; }
-        .summary-total { border-top: 2px solid #0f172a; padding-top: 8px; margin-top: 8px; font-size: 15px; font-weight: 800; display: flex; justify-content: space-between; }
-        .footer { margin-top: 24px; text-align: center; font-size: 11px; color: #64748b; }
-        @media print { body { margin: 8px; } }
+        .tag { display: inline-block; margin-left: 4px; font-size: 9px; font-weight: 700; padding: 1px 4px; border: 1px solid #e11d48; color: #e11d48; border-radius: 3px; text-decoration: none; }
+        .tot-qty-row { display: flex; justify-content: space-between; font-weight: 700; font-size: 12.5px; padding: 6px 0; border-top: 1.5px solid #0f172a; border-bottom: 1.5px solid #0f172a; }
+        .summary { margin-top: 8px; }
+        .summary-row { display: flex; justify-content: space-between; margin-bottom: 4px; font-size: 12px; }
+        .summary-total { border-top: 1.5px solid #0f172a; border-bottom: 1.5px solid #0f172a; padding: 7px 0; margin: 6px 0; font-size: 15px; font-weight: 900; display: flex; justify-content: space-between; }
+        .paid-line { font-size: 12px; font-weight: 700; margin-top: 4px; }
+        .footer { margin-top: 14px; text-align: center; font-size: 11px; color: #475569; }
+        @media print { body { margin: 4px auto; max-width: 100%; } }
     </style>
 </head>
 <body>
-    <div class="header">
-        <div>
-            <div class="brand">MEATYNS</div>
-            <div class="muted">Order Bill / Tax Invoice</div>
-            ${order.storeAddress ? `<div class="muted">Store: ${escapeHtml(order.storeAddress)}</div>` : ''}
-        </div>
-        <div class="meta">
-            <div><strong>Order #${escapeHtml(order.id)}</strong></div>
-            <div class="muted">${escapeHtml(order.date || '')}${order.time ? ` • ${escapeHtml(order.time)}` : ''}</div>
-            <div class="muted">Status: ${escapeHtml(String(order.status || '').toUpperCase())}</div>
-        </div>
+    <div class="center">
+        <div class="brand">MEATYNS</div>
+        <div class="status-badge">${escapeHtml(statusBadge)}</div>
+        ${order.storeName ? `<div class="store-name">${escapeHtml(order.storeName)}</div>` : ''}
+        ${order.storeAddress ? `<div class="muted">${escapeHtml(order.storeAddress)}</div>` : ''}
+        ${order.gstNumber ? `<div class="muted">GST No: ${escapeHtml(order.gstNumber)}</div>` : ''}
     </div>
 
-    <div class="grid">
-        <div class="box">
-            <div class="box-title">Customer</div>
-            <div><strong>${escapeHtml(order.customer?.name || 'Customer')}</strong></div>
-            <div class="muted">${escapeHtml(order.customer?.phone || '')}</div>
-            <div class="muted" style="margin-top:4px;">${escapeHtml(order.address || '')}</div>
+    <div class="divider"></div>
+
+    <div>
+        <div class="meta-row">
+            <span><strong>Order #${escapeHtml(order.id)}</strong></span>
+            <span><strong>${escapeHtml(order.deliveryMethod || 'NORMAL')}</strong></span>
         </div>
-        <div class="box">
-            <div class="box-title">Payment &amp; Delivery</div>
-            <div><strong>Payment:</strong> ${escapeHtml(order.payment || '')}</div>
-            <div class="muted" style="margin-top:4px;"><strong>Method:</strong> ${escapeHtml(order.deliveryMethod || 'NORMAL')}</div>
-            ${order.gatewayPaymentId ? `<div class="muted" style="margin-top:4px;"><strong>Txn ID:</strong> ${escapeHtml(order.gatewayPaymentId)}</div>` : ''}
+        <div class="muted"><strong>Name:</strong> ${escapeHtml(order.customer?.name || 'Customer')}${order.customer?.phone ? ` (${escapeHtml(order.customer.phone)})` : ''}</div>
+        ${order.address ? `<div class="muted"><strong>Address:</strong> ${escapeHtml(order.address)}</div>` : ''}
+        <div class="meta-row muted">
+            <span>Date: ${escapeHtml(order.date || '')}${order.time ? ` • ${escapeHtml(order.time)}` : ''}</span>
+            <span>Status: ${escapeHtml(String(order.status || '').toUpperCase())}</span>
         </div>
     </div>
 
@@ -114,9 +149,9 @@ export function printSellerOrderBill(order) {
         <thead>
             <tr>
                 <th>Item</th>
-                <th class="num">Qty</th>
+                <th class="num">Qty.</th>
                 <th class="num">Price</th>
-                <th class="num">Total</th>
+                <th class="num">Amount</th>
             </tr>
         </thead>
         <tbody>
@@ -124,23 +159,30 @@ export function printSellerOrderBill(order) {
         </tbody>
     </table>
 
+    <div class="tot-qty-row">
+        <span>Total Qty: ${totalQty}</span>
+        <span>Sub Total &nbsp; ₹${Number(order.bill?.subtotal ?? 0).toFixed(2)}</span>
+    </div>
+
     <div class="summary">
-        <div class="summary-row">
-            <span>Subtotal</span>
-            <span>₹${Number(order.bill?.subtotal ?? 0).toFixed(2)}</span>
-        </div>
         <div class="summary-row">
             <span>Delivery Fee</span>
             <span>₹${Number(order.bill?.deliveryFee ?? 0).toFixed(2)}</span>
         </div>
         ${extraHtml}
         <div class="summary-total">
-            <span>Total</span>
+            <span>Grand Total</span>
             <span>₹${Number(order.total || 0).toFixed(2)}</span>
         </div>
+        <div class="paid-line">${escapeHtml(paymentLine)}</div>
     </div>
 
-    <div class="footer">Thank you for ordering with Meatyns!</div>
+    <div class="divider-dashed"></div>
+    <div class="footer">
+        ${order.fssaiNumber ? `<div>FSSAI No: ${escapeHtml(order.fssaiNumber)}</div>` : ''}
+        <div style="margin-top:4px;font-weight:700;">Thank You &amp; Visit Again..!</div>
+    </div>
+
     <script>
         window.onload = function () {
             setTimeout(function () {
@@ -165,6 +207,8 @@ export function downloadSellerOrderInvoicePdf(order) {
     if (!order) return;
     const pdf = new jsPDF('p', 'mm', 'a4');
     const pageWidth = pdf.internal.pageSize.getWidth();
+    const { statusBadge, paymentLine } = getPaymentSummary(order);
+    const totalQty = getTotalPacketsQty(order.items);
     let y = 16;
 
     // Header
@@ -172,17 +216,31 @@ export function downloadSellerOrderInvoicePdf(order) {
     pdf.setFontSize(18);
     pdf.text('MEATYNS', 14, y);
     pdf.setFontSize(11);
-    pdf.text(`Order #${order.id}`, pageWidth - 14, y, { align: 'right' });
+    pdf.text(`Order #${order.id} [${statusBadge}]`, pageWidth - 14, y, { align: 'right' });
 
-    y += 6;
+    y += 5.5;
     pdf.setFont('helvetica', 'normal');
     pdf.setFontSize(9);
-    pdf.setTextColor(80, 80, 80);
-    pdf.text('Order Bill / Invoice', 14, y);
+    pdf.setTextColor(60, 60, 60);
+    if (order.storeName) {
+        pdf.setFont('helvetica', 'bold');
+        pdf.text(String(order.storeName), 14, y);
+        pdf.setFont('helvetica', 'normal');
+        y += 4.5;
+    }
+    if (order.storeAddress) {
+        const storeLines = pdf.splitTextToSize(String(order.storeAddress), pageWidth / 2);
+        pdf.text(storeLines, 14, y);
+        y += storeLines.length * 4;
+    }
+    if (order.gstNumber) {
+        pdf.text(`GST No: ${order.gstNumber}`, 14, y);
+        y += 4;
+    }
     const dateLine = `${order.date || ''}${order.time ? `  ${order.time}` : ''}`.trim();
-    if (dateLine) pdf.text(dateLine, pageWidth - 14, y, { align: 'right' });
+    if (dateLine) pdf.text(dateLine, pageWidth - 14, 21.5, { align: 'right' });
 
-    y += 5;
+    y = Math.max(y + 2, 28);
     pdf.setDrawColor(20, 20, 20);
     pdf.setLineWidth(0.5);
     pdf.line(14, y, pageWidth - 14, y);
@@ -198,8 +256,8 @@ export function downloadSellerOrderInvoicePdf(order) {
     y += 5;
     pdf.setFont('helvetica', 'normal');
     pdf.setFontSize(9);
-    pdf.text(String(order.customer?.name || 'Customer'), 14, y);
-    pdf.text(`Payment: ${String(order.payment || '')}`, pageWidth / 2 + 4, y);
+    pdf.text(`Name: ${String(order.customer?.name || 'Customer')}`, 14, y);
+    pdf.text(`Payment: ${statusBadge}`, pageWidth / 2 + 4, y);
 
     y += 4.5;
     pdf.text(String(order.customer?.phone || ''), 14, y);
@@ -217,9 +275,9 @@ export function downloadSellerOrderInvoicePdf(order) {
     pdf.setFont('helvetica', 'bold');
     pdf.setFontSize(9);
     pdf.text('Item', 16, y);
-    pdf.text('Qty', 124, y, { align: 'right' });
+    pdf.text('Qty.', 124, y, { align: 'right' });
     pdf.text('Price', 156, y, { align: 'right' });
-    pdf.text('Total', pageWidth - 16, y, { align: 'right' });
+    pdf.text('Amount', pageWidth - 16, y, { align: 'right' });
     y += 6;
 
     pdf.setFont('helvetica', 'normal');
@@ -229,7 +287,9 @@ export function downloadSellerOrderInvoicePdf(order) {
             y = 18;
         }
         const isUnavailable = item.status === 'UNAVAILABLE';
-        const label = isUnavailable ? `${item.name} (OUT OF STOCK)` : String(item.name || '');
+        const variantLabel = getItemVariantLabel(item);
+        const baseName = isUnavailable ? `${item.name} (OUT OF STOCK)` : String(item.name || '');
+        const label = variantLabel ? `${baseName}\n(${variantLabel})` : baseName;
         const itemLines = pdf.splitTextToSize(label, 96);
         const lineTotal = isUnavailable ? 0 : Number(item.price || 0) * Number(item.qty || 0);
 
@@ -237,14 +297,19 @@ export function downloadSellerOrderInvoicePdf(order) {
         pdf.text(String(Number(item.qty || 0)), 124, y, { align: 'right' });
         pdf.text(formatMoney(item.price), 156, y, { align: 'right' });
         pdf.text(formatMoney(lineTotal), pageWidth - 16, y, { align: 'right' });
-        y += Math.max(itemLines.length * 4.5, 5.5);
+        y += Math.max(itemLines.length * 4.5, 5.5) + 1;
     }
 
-    y += 3;
+    y += 2;
     pdf.setDrawColor(203, 213, 225);
     pdf.setLineWidth(0.3);
     pdf.line(14, y, pageWidth - 14, y);
-    y += 6;
+    y += 5.5;
+
+    pdf.setFont('helvetica', 'bold');
+    pdf.setFontSize(9.5);
+    pdf.text(`Total Qty: ${totalQty}`, 16, y);
+    y += 1;
 
     // Summary
     const summaryXLabel = pageWidth - 76;
@@ -257,18 +322,37 @@ export function downloadSellerOrderInvoicePdf(order) {
         y += bold ? 6.5 : 5;
     };
 
-    writeSummaryRow('Subtotal', formatMoney(order.bill?.subtotal ?? 0));
+    writeSummaryRow('Sub Total', formatMoney(order.bill?.subtotal ?? 0));
     writeSummaryRow('Delivery Fee', formatMoney(order.bill?.deliveryFee ?? 0));
 
-    const extraRows = order.bill ? getOrderBillExtraRows(order.bill) : [];
-    for (const row of extraRows) {
-        writeSummaryRow(String(row.label), `${row.sign || ''}${formatMoney(row.amount)}`);
+    if (order.bill) {
+        for (const row of getOrderBillExtraRows(order.bill)) {
+            writeSummaryRow(row.label, `${row.sign}${formatMoney(row.amount)}`);
+        }
     }
 
     pdf.setDrawColor(15, 23, 42);
     pdf.line(summaryXLabel, y - 2, summaryXVal, y - 2);
-    y += 2.5;
-    writeSummaryRow('Total', formatMoney(order.total || 0), true);
+    y += 2;
+    writeSummaryRow('Grand Total', formatMoney(order.total || 0), true);
+
+    y += 2;
+    pdf.setFont('helvetica', 'bold');
+    pdf.setFontSize(9);
+    pdf.text(paymentLine, 14, y);
+
+    if (order.fssaiNumber) {
+        y += 6;
+        pdf.setFont('helvetica', 'normal');
+        pdf.setFontSize(8.5);
+        pdf.text(`FSSAI No: ${order.fssaiNumber}`, 14, y);
+    }
+
+    y += 10;
+    pdf.setFont('helvetica', 'normal');
+    pdf.setFontSize(9);
+    pdf.setTextColor(100, 116, 139);
+    pdf.text('Thank You & Visit Again..!', pageWidth / 2, y, { align: 'center' });
 
     pdf.save(`Invoice_${order.id}.pdf`);
 }

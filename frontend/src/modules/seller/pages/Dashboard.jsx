@@ -203,6 +203,9 @@ const Dashboard = () => {
       .join(", ");
     const items = (order.items || []).map((item) => ({
       name: item.name || item.productName || "Item",
+      variantName: item.variantName || "",
+      unit: item.unit || "",
+      unitValue: item.unitValue ?? null,
       price:
         item.price ??
         (item.quantity
@@ -546,7 +549,12 @@ const Dashboard = () => {
                 </button>
               </div>
 
-              <div className="px-4 py-4 sm:px-6 sm:py-5 overflow-y-auto scrollbar-hide flex-1">
+              <div
+                data-lenis-prevent
+                data-lenis-prevent-wheel
+                data-lenis-prevent-touch
+                className="px-4 py-4 sm:px-6 sm:py-5 overflow-y-auto overscroll-contain min-h-0 flex-1"
+              >
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6 mb-6 sm:mb-8">
                   <div className="space-y-3 sm:space-y-4">
                     <div>
@@ -658,8 +666,20 @@ const Dashboard = () => {
                           <p className="text-xs font-bold text-slate-900">
                             {item.name}
                           </p>
-                          <p className="text-[10px] font-semibold text-slate-600 mt-0.5">
-                            ₹{Number(item.price).toFixed(2)} × {item.qty}
+                          <p className="text-[11px] font-semibold text-slate-600 mt-0.5 flex flex-wrap items-center gap-1.5">
+                            {(() => {
+                              const variantLabel =
+                                item.variantName ||
+                                (item.unitValue && item.unit
+                                  ? `${item.unitValue} ${item.unit}`
+                                  : item.unit || "");
+                              return variantLabel ? (
+                                <span className="inline-flex items-center px-1.5 py-0.5 rounded bg-slate-100 text-slate-800 font-bold text-[11px]">
+                                  {variantLabel} × {item.qty}
+                                </span>
+                              ) : null;
+                            })()}
+                            <span>₹{Number(item.price).toFixed(2)} × {item.qty}</span>
                           </p>
                         </div>
                       </div>

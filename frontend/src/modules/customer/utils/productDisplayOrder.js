@@ -43,7 +43,9 @@ export const PRODUCT_DISPLAY_ORDER = [
   "Goat Boneless ( Full Boneless )", // 12
   "Goat Boneless",
   "Goat Biryani Cut", // 13
-  "Lamb Fat", // 14
+  "Fat", // 14
+  "Fat (Fully Loaded Fat)",
+  "Lamb Fat",
   "Lamb Fat (Fully Loaded Fat)",
   "Mutton Power Pack", // 15
   "Lamb (1 kg) Mixed pcs", // 16
@@ -109,9 +111,10 @@ const PUNE_MUTTON_ORDER = [
   "Mutton Spleen (Thilli)", // 18
   "Mutton Spleen (Special Body Part Near Liver)",
   "Mutton Heart", // 19
-  "Lamb Fat", // 20
+  "Fat", // 20
+  "Fat (Fully Loaded Fat)",
+  "Lamb Fat",
   "Lamb Fat (Fully Loaded Fat)",
-  "Fat",
   "Goat Paya Mundi (Whole)", // 21
   "Goat Paya Mundi (4 Legs + Whole Mundi)",
   "Goat Paya Mundi",
