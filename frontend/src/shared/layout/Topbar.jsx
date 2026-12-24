@@ -14,6 +14,7 @@ import { adminApi } from '@/modules/admin/services/adminApi';
 import { AnimatePresence } from 'framer-motion';
 import NotificationPopup from './NotificationPopup';
 import SellerStatusToggle from '../components/SellerStatusToggle';
+import SellerAutoPrintToggle from '@/modules/seller/components/SellerAutoPrintToggle';
 import { toast } from 'sonner';
 
 import { useSettings } from '@core/context/SettingsContext';
@@ -254,6 +255,7 @@ const Topbar = ({ onMenuClick }) => {
             </div>
 
             <div className="flex items-center shrink-0 space-x-1.5 sm:space-x-3 md:space-x-4">
+                {isSeller && <SellerAutoPrintToggle compact />}
                 {isSeller && <SellerStatusToggle />}
                 <div className="relative" ref={notificationRef}>
                     <button

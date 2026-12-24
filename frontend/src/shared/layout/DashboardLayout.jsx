@@ -18,6 +18,15 @@ import { STORAGE_KEYS } from '@core/utils/storage';
 import orderAlertSound from '@/assets/sounds/order_alert.mp3';
 import UnconfirmedScheduledAlert from '@/modules/admin/components/UnconfirmedScheduledAlert';
 import ScheduledOrderReminder from '@/modules/seller/components/ScheduledOrderReminder';
+import {
+    formatSellerOrderForBill,
+    printSellerOrderBill,
+} from '@/modules/seller/utils/sellerOrderInvoice';
+import {
+    hasOrderBeenAutoPrinted,
+    isSellerAutoPrintEnabled,
+    markOrderAutoPrinted,
+} from '@/modules/seller/utils/autoPrintPrefs';
 
 const POLL_INTERVAL_MS = 15000;
 
@@ -189,7 +198,25 @@ const DashboardLayout = ({ children, navItems, title }) => {
                     return;
                 }
 
-                const newOrder = pendingOrders.find((o) => !shownOrderIdsRef.current.has(o.orderId));
+                const unseenPendingOrders = pendingOrders.filter((o) => !shownOrderIdsRef.current.has(o.orderId));
+
+                if (unseenPendingOrders.length > 0 && isSellerAutoPrintEnabled()) {
+                    for (const pendingOrder of unseenPendingOrders) {
+                        if (hasOrderBeenAutoPrinted(pendingOrder.orderId)) continue;
+                        markOrderAutoPrinted(pendingOrder.orderId);
+                        const printed = printSellerOrderBill(
+                            formatSellerOrderForBill(pendingOrder),
+                            { silentIframe: true },
+                        );
+                        if (printed) {
+                            toast.info(`Auto-printing bill for Order #${pendingOrder.orderId}`);
+                        } else {
+                            toast.error(`Auto-print blocked for Order #${pendingOrder.orderId}. Please allow pop-ups.`);
+                        }
+                    }
+                }
+
+                const newOrder = unseenPendingOrders[0];
                 if (!newOrder || newOrderAlertRef.current) return;
 
                 setNewOrderAlert(newOrder);

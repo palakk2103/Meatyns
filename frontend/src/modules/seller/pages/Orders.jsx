@@ -28,6 +28,7 @@ import {
     printSellerOrderBill,
     downloadSellerOrderInvoicePdf,
 } from '../utils/sellerOrderInvoice';
+import SellerAutoPrintToggle from '../components/SellerAutoPrintToggle';
 import { motion, AnimatePresence } from 'framer-motion';
 import { cn } from '@/lib/utils';
 import { getOrderBill, getOrderBillExtraRows } from '@/shared/utils/orderBill';
@@ -426,6 +427,7 @@ const Orders = () => {
                         <p className="text-slate-600 text-sm sm:text-base mt-0.5 font-medium">Process and track your customer orders with ease.</p>
                     </div>
                     <div className="flex gap-2 flex-shrink-0">
+                        <SellerAutoPrintToggle />
                         <Button
                             onClick={exportOrders}
                             variant="outline"

@@ -1,5 +1,7 @@
 import { jsPDF } from 'jspdf';
-import { getOrderBillExtraRows } from '@/shared/utils/orderBill';
+import { getOrderBill, getOrderBillExtraRows } from '@/shared/utils/orderBill';
+import { getLegacyStatusFromOrder } from '@/shared/utils/orderStatus';
+import { getPaymentInfo } from '@/shared/utils/paymentInfo';
 
 function escapeHtml(value) {
     return String(value ?? '')
@@ -40,13 +42,119 @@ function getTotalPacketsQty(items = []) {
 }
 
 /**
- * Opens a clean print-ready invoice window and triggers the browser print dialog
- * (works with both A4 and 80mm thermal receipt printers).
+ * Normalizes a raw API order (from sellerApi.getOrders / socket) into the shape
+ * expected by printSellerOrderBill().
  */
-export function printSellerOrderBill(order) {
+export function formatSellerOrderForBill(order) {
+    if (!order) return null;
+    if (order.id && order.bill && order.paymentInfo && Array.isArray(order.items)) {
+        return order;
+    }
+
+    const paymentInfo = getPaymentInfo(order);
+    const stripLeadingCode = (str) => String(str || '').replace(/^[A-Z0-9]{4}\+[A-Z0-9]{2,3},?\s*/i, '').trim();
+
+    return {
+        id: order.orderId || order.id || '',
+        _id: order._id,
+        customer: {
+            name: order.customer?.name || 'Customer',
+            phone: order.customer?.phone || '',
+        },
+        items: (order.items || []).map((item, itemIdx) => ({
+            itemIndex: itemIdx,
+            name: item.name,
+            variantName: item.variantName || '',
+            unit: item.unit || '',
+            unitValue: item.unitValue ?? null,
+            price: item.price,
+            qty: item.qty ?? item.quantity ?? 0,
+            status: item.status || 'AVAILABLE',
+        })),
+        total: order.pricing?.total ?? order.total ?? 0,
+        bill: order.bill || getOrderBill(order),
+        status: order.status && !order.workflowStatus ? order.status : getLegacyStatusFromOrder(order),
+        date: order.createdAt
+            ? new Date(order.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
+            : (order.date || ''),
+        time: order.createdAt
+            ? new Date(order.createdAt).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })
+            : (order.time || ''),
+        address: typeof order.address === 'string'
+            ? order.address
+            : order.address
+                ? [stripLeadingCode(order.address.address), order.address.landmark ? `Landmark: ${order.address.landmark}` : '', order.address.city]
+                    .filter(Boolean)
+                    .join(', ')
+                : '',
+        storeName: order.seller?.shopName || order.storeName || '',
+        storeAddress: order.storeAddress || [order.seller?.address, order.seller?.locality, order.seller?.city]
+            .filter(Boolean)
+            .filter((part, i, arr) => !arr.slice(0, i).some((q) => String(q).includes(part)))
+            .join(', '),
+        gstNumber: order.seller?.gstNumber || order.seller?.gst || order.gstNumber || '',
+        fssaiNumber: order.seller?.fssaiNumber || order.seller?.fssai || order.fssaiNumber || '',
+        paymentInfo,
+        payment: `${paymentInfo.modeLabel} - ${paymentInfo.statusLabel}`,
+        gatewayPaymentId: order.payment?.transactionId || order.gatewayPaymentId || '',
+        deliveryMethod: order.deliveryMethod || 'NORMAL',
+    };
+}
+
+function printViaHiddenIframe(html) {
+    if (typeof document === 'undefined') return false;
+    try {
+        const iframe = document.createElement('iframe');
+        iframe.style.position = 'fixed';
+        iframe.style.right = '0';
+        iframe.style.bottom = '0';
+        iframe.style.width = '0';
+        iframe.style.height = '0';
+        iframe.style.border = '0';
+        iframe.style.visibility = 'hidden';
+        iframe.setAttribute('aria-hidden', 'true');
+        document.body.appendChild(iframe);
+
+        const win = iframe.contentWindow;
+        const doc = win?.document;
+        if (!win || !doc) {
+            iframe.remove();
+            return false;
+        }
+
+        const cleanup = () => {
+            setTimeout(() => {
+                if (iframe.parentNode) iframe.parentNode.removeChild(iframe);
+            }, 1000);
+        };
+
+        win.onafterprint = cleanup;
+        doc.open();
+        doc.write(html);
+        doc.close();
+
+        setTimeout(() => {
+            try {
+                win.focus();
+                win.print();
+            } catch {
+                cleanup();
+            }
+        }, 200);
+
+        setTimeout(cleanup, 15000);
+        return true;
+    } catch {
+        return false;
+    }
+}
+
+/**
+ * Opens a clean print-ready invoice window (or hidden iframe when `silentIframe` is true)
+ * and triggers the browser print dialog (works with both A4 and 58mm/80mm thermal printers).
+ */
+export function printSellerOrderBill(order, { silentIframe = false } = {}) {
     if (!order) return false;
-    const printWin = window.open('', '_blank', 'width=800,height=900');
-    if (!printWin) return false;
 
     const { statusBadge, paymentLine } = getPaymentSummary(order);
     const totalQty = getTotalPacketsQty(order.items);
@@ -94,6 +202,7 @@ export function printSellerOrderBill(order) {
     <meta charset="utf-8" />
     <title>Bill - #${escapeHtml(order.id)}</title>
     <style>
+        @page { margin: 2mm; }
         * { box-sizing: border-box; font-family: Arial, Helvetica, sans-serif; }
         body { margin: 16px auto; max-width: 420px; color: #0f172a; font-size: 13px; }
         .center { text-align: center; }
@@ -183,17 +292,26 @@ export function printSellerOrderBill(order) {
         <div style="margin-top:4px;font-weight:700;">Thank You &amp; Visit Again..!</div>
     </div>
 
-    <script>
+    ${silentIframe ? '' : `<script>
         window.onload = function () {
+            window.onafterprint = function () {
+                setTimeout(function () { window.close(); }, 300);
+            };
             setTimeout(function () {
                 window.focus();
                 window.print();
             }, 150);
         };
-    </script>
+    </script>`}
 </body>
 </html>`;
 
+    if (silentIframe && printViaHiddenIframe(html)) {
+        return true;
+    }
+
+    const printWin = window.open('', '_blank', 'width=800,height=900');
+    if (!printWin) return false;
     printWin.document.open();
     printWin.document.write(html);
     printWin.document.close();
