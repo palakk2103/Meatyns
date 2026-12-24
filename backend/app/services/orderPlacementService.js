@@ -53,6 +53,7 @@ import { NOTIFICATION_EVENTS } from "../modules/notifications/notification.const
 import * as logger from "./logger.js";
 import { assertPilotAllowedCustomer } from "../utils/customerPilotAccess.js";
 import { assertCodAllowed } from "./cityPaymentConfigService.js";
+import { isAppReviewCodOnlyCustomer } from "../utils/customerPilotAccess.js";
 
 const IDEMPOTENCY_RECORD_TTL_MS = 24 * 60 * 60 * 1000;
 
@@ -471,7 +472,10 @@ export async function placeOrderAtomic({
     // by cart weight. The checkout hides COD in those cases; this stops a
     // stale or modified client from placing it anyway.
     if (paymentMode === "COD") {
-      await assertCodAllowed(pricingSnapshot.sellerBreakdownEntries);
+      const isReviewCodOnly = await isAppReviewCodOnlyCustomer(customerId, session);
+      if (!isReviewCodOnly) {
+        await assertCodAllowed(pricingSnapshot.sellerBreakdownEntries);
+      }
     }
 
     if (normalizedPayload.deliveryMethod === "EXPRESS") {

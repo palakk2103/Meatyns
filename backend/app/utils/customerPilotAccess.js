@@ -48,6 +48,28 @@ export function isCustomerPilotModeOn() {
   return !["off", "false", "0", "no"].includes(String(raw).trim().toLowerCase());
 }
 
+export async function isAppReviewCodOnlyCustomer(customerId, session = null) {
+  if (!customerId) return false;
+  const rawEnv = process.env.APP_REVIEW_COD_ONLY_PHONES;
+  if (rawEnv != null && ["off", "false", "0", "no"].includes(String(rawEnv).trim().toLowerCase())) {
+    return false;
+  }
+  const allowedPhones =
+    rawEnv == null || String(rawEnv).trim() === ""
+      ? ["8770620342"]
+      : String(rawEnv)
+          .split(",")
+          .map((p) => normalizePhoneNumber(p))
+          .filter(Boolean);
+  if (allowedPhones.length === 0) return false;
+
+  const query = Customer.findById(customerId).select("phone");
+  if (session) query.session(session);
+  const customer = await query.lean();
+  const phone = normalizePhoneNumber(customer?.phone);
+  return Boolean(phone && allowedPhones.includes(phone));
+}
+
 export function normalizePilotCity(value) {
   return String(value ?? "").trim().toLowerCase();
 }

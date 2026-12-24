@@ -279,14 +279,23 @@ const CheckoutPage = () => {
     }
   }, [cart.length, finalAmountToPay]);
 
+  // App Store review test account: hide Razorpay and keep Cash on Delivery available
+  // so reviewers can complete checkout without opening Razorpay, while all other
+  // customers continue to follow global/city payment rules.
+  const normalizedUserPhone = String(user?.phone || "").replace(/\D/g, "").slice(-10);
+  const isReviewCodOnlyUser = normalizedUserPhone === "8770620342";
+
   // COD shows only when it is on globally AND the city's COD rules allow this
   // cart (city may be online-only, or cap COD orders by weight).
-  const codBlockedByCity = codPolicy?.available === false;
-  const codAllowed = settings?.codEnabled !== false && !codBlockedByCity;
-  const codNotice = settings?.codEnabled !== false && codBlockedByCity ? codPolicy?.message || "Cash on Delivery is not available for this order. Please pay online." : null;
+  const codBlockedByCity = !isReviewCodOnlyUser && codPolicy?.available === false;
+  const codAllowed = isReviewCodOnlyUser || (settings?.codEnabled !== false && !codBlockedByCity);
+  const codNotice =
+    !isReviewCodOnlyUser && settings?.codEnabled !== false && codBlockedByCity
+      ? codPolicy?.message || "Cash on Delivery is not available for this order. Please pay online."
+      : null;
 
   const paymentMethods = [
-    ...(settings?.onlineEnabled === false
+    ...(isReviewCodOnlyUser || settings?.onlineEnabled === false
       ? []
       : [
           {
