@@ -106,12 +106,12 @@ function printViaHiddenIframe(html) {
     try {
         const iframe = document.createElement('iframe');
         iframe.style.position = 'fixed';
-        iframe.style.right = '0';
-        iframe.style.bottom = '0';
-        iframe.style.width = '0';
-        iframe.style.height = '0';
+        iframe.style.left = '-9999px';
+        iframe.style.top = '0';
+        iframe.style.width = '420px';
+        iframe.style.height = '600px';
         iframe.style.border = '0';
-        iframe.style.visibility = 'hidden';
+        iframe.style.pointerEvents = 'none';
         iframe.setAttribute('aria-hidden', 'true');
         document.body.appendChild(iframe);
 
@@ -122,27 +122,42 @@ function printViaHiddenIframe(html) {
             return false;
         }
 
+        let cleanedUp = false;
         const cleanup = () => {
+            if (cleanedUp) return;
+            cleanedUp = true;
             setTimeout(() => {
                 if (iframe.parentNode) iframe.parentNode.removeChild(iframe);
             }, 1000);
         };
 
-        win.onafterprint = cleanup;
-        doc.open();
-        doc.write(html);
-        doc.close();
-
-        setTimeout(() => {
+        let printed = false;
+        const triggerPrint = () => {
+            if (printed) return;
+            printed = true;
             try {
                 win.focus();
                 win.print();
             } catch {
                 cleanup();
             }
-        }, 200);
+        };
 
-        setTimeout(cleanup, 15000);
+        iframe.addEventListener('load', triggerPrint, { once: true });
+
+        doc.open();
+        doc.write(html);
+        doc.close();
+
+        try {
+            win.addEventListener('afterprint', cleanup, { once: true });
+        } catch {
+            /* ignore if cross-origin/restricted */
+        }
+
+        // Fallback if load already fired synchronously during doc.close()
+        setTimeout(triggerPrint, 250);
+        setTimeout(cleanup, 60000);
         return true;
     } catch {
         return false;
@@ -150,10 +165,10 @@ function printViaHiddenIframe(html) {
 }
 
 /**
- * Opens a clean print-ready invoice window (or hidden iframe when `silentIframe` is true)
- * and triggers the browser print dialog (works with both A4 and 58mm/80mm thermal printers).
+ * Prints a clean invoice via a hidden iframe (no pop-up blocker, works with A4 and 58mm/80mm thermal printers),
+ * falling back to a pop-up window if iframe printing is unavailable.
  */
-export function printSellerOrderBill(order, { silentIframe = false } = {}) {
+export function printSellerOrderBill(order) {
     if (!order) return false;
 
     const { statusBadge, paymentLine } = getPaymentSummary(order);
@@ -291,29 +306,39 @@ export function printSellerOrderBill(order, { silentIframe = false } = {}) {
         ${order.fssaiNumber ? `<div>FSSAI No: ${escapeHtml(order.fssaiNumber)}</div>` : ''}
         <div style="margin-top:4px;font-weight:700;">Thank You &amp; Visit Again..!</div>
     </div>
-
-    ${silentIframe ? '' : `<script>
-        window.onload = function () {
-            window.onafterprint = function () {
-                setTimeout(function () { window.close(); }, 300);
-            };
-            setTimeout(function () {
-                window.focus();
-                window.print();
-            }, 150);
-        };
-    </script>`}
 </body>
 </html>`;
 
-    if (silentIframe && printViaHiddenIframe(html)) {
+    if (printViaHiddenIframe(html)) {
         return true;
     }
 
+    const popupScript = `<script>
+        (function () {
+            var printed = false;
+            function triggerPrint() {
+                if (printed) return;
+                printed = true;
+                window.focus();
+                window.print();
+            }
+            window.onafterprint = function () {
+                setTimeout(function () { window.close(); }, 300);
+            };
+            if (document.readyState === 'complete') {
+                setTimeout(triggerPrint, 150);
+            } else {
+                window.addEventListener('load', function () { setTimeout(triggerPrint, 150); }, { once: true });
+                setTimeout(triggerPrint, 500);
+            }
+        })();
+    </script>`;
+
+    const popupHtml = html.replace('</body>', `${popupScript}\n</body>`);
     const printWin = window.open('', '_blank', 'width=800,height=900');
     if (!printWin) return false;
     printWin.document.open();
-    printWin.document.write(html);
+    printWin.document.write(popupHtml);
     printWin.document.close();
     return true;
 }
