@@ -59,6 +59,8 @@ if (!firebaseConfig.apiKey || !firebaseConfig.projectId || firebaseConfig.apiKey
         tag,
         requireInteraction: true,
         renotify: true,
+        silent: false,
+        vibrate: [300, 150, 300, 150, 300],
         ...(image ? { image } : {}),
         data: {
           link,
@@ -81,5 +83,16 @@ if (!firebaseConfig.apiKey || !firebaseConfig.projectId || firebaseConfig.apiKey
   messaging.onBackgroundMessage((payload) => {
     const { title, options } = buildNotificationOptions(payload);
     self.registration.showNotification(title, options);
+    self.clients
+      .matchAll({ type: "window", includeUncontrolled: true })
+      .then((clients) => {
+        for (const client of clients) {
+          client.postMessage({
+            type: "push:background_message",
+            data: payload?.data || {},
+          });
+        }
+      })
+      .catch(() => {});
   });
 }

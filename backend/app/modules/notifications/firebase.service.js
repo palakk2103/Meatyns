@@ -80,6 +80,13 @@ export async function sendFCM(tokens = [], payload = {}) {
   };
 
   for (const chunk of chunks) {
+    const isUrgentAlert = [
+      "NEW_DELIVERY_BROADCAST",
+      "NEW_RETURN_BROADCAST",
+      "DELIVERY_ASSIGNED",
+      "NEW_ORDER",
+    ].includes(data.eventType);
+
     const result = await messaging.sendEachForMulticast({
       tokens: chunk,
       notification: {
@@ -88,6 +95,30 @@ export async function sendFCM(tokens = [], payload = {}) {
         ...(image ? { image } : {}),
       },
       data,
+      android: {
+        priority: "high",
+        ttl: 60 * 60 * 1000,
+        notification: {
+          title,
+          body,
+          sound: "default",
+          defaultSound: true,
+          defaultVibrateTimings: true,
+          notificationPriority: "PRIORITY_MAX",
+          visibility: "PUBLIC",
+          tag,
+        },
+      },
+      apns: {
+        headers: {
+          "apns-priority": "10",
+        },
+        payload: {
+          aps: {
+            sound: "default",
+          },
+        },
+      },
       webpush: {
         headers: {
           Urgency: "high",
@@ -98,8 +129,10 @@ export async function sendFCM(tokens = [], payload = {}) {
           body,
           tag,
           requireInteraction: true,
-          // Same tag replaces silently unless renotify: ring again for riders.
-          ...(data.eventType === "NEW_DELIVERY_BROADCAST" ? { renotify: true } : {}),
+          silent: false,
+          vibrate: [300, 150, 300, 150, 300],
+          // Same tag replaces silently unless renotify: ring again for riders/sellers.
+          ...(isUrgentAlert ? { renotify: true } : {}),
           ...(image ? { image } : {}),
           data: { link: resolvedLink || link },
         },

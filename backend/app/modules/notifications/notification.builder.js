@@ -527,11 +527,21 @@ function eventData(eventType, payload = {}, role) {
 
   const orderId = String(payload.orderId || "").trim() || undefined;
   const checkoutGroupId = String(payload.checkoutGroupId || "").trim() || undefined;
+  const isDeliveryEvent = [
+    NOTIFICATION_EVENTS.NEW_DELIVERY_BROADCAST,
+    NOTIFICATION_EVENTS.NEW_RETURN_BROADCAST,
+    NOTIFICATION_EVENTS.DELIVERY_ASSIGNED,
+    NOTIFICATION_EVENTS.ORDER_READY,
+    NOTIFICATION_EVENTS.RETURN_PICKUP_ASSIGNED,
+  ].includes(eventType);
+
   return {
     eventType,
     orderId,
     checkoutGroupId,
-    link: buildOrderLink(orderId),
+    link: isDeliveryEvent
+      ? `${getFrontendBaseUrl()}/delivery/dashboard`
+      : buildOrderLink(orderId),
     ...(payload.data || {}),
   };
 }

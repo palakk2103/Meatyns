@@ -437,12 +437,43 @@ const DeliveryLayout = () => {
       document.addEventListener("visibilitychange", wakeUp);
     }
 
+    const onSwMessage = async (event) => {
+      if (cancelled) return;
+      if (event?.data?.type !== "push:background_message") return;
+      const evtType = event?.data?.data?.eventType;
+      if (
+        evtType !== "NEW_DELIVERY_BROADCAST" &&
+        evtType !== "NEW_RETURN_BROADCAST"
+      ) {
+        return;
+      }
+      if (activeOrderRef.current || suppressIncomingModal) return;
+      try {
+        const res = await fetchAvailableOrders();
+        if (cancelled || !res) return;
+        if (res.data?.success) {
+          const availableOrders = res.data.results || res.data.result || [];
+          applyAvailableOrdersList(availableOrders);
+        }
+      } catch {
+        /* ignore */
+      }
+    };
+
+    const sw = typeof navigator !== "undefined" ? navigator.serviceWorker : null;
+    if (sw?.addEventListener) {
+      sw.addEventListener("message", onSwMessage);
+    }
+
     return () => {
       cancelled = true;
       if (timer) clearTimeout(timer);
       if (typeof window !== "undefined") {
         window.removeEventListener("focus", wakeUp);
         document.removeEventListener("visibilitychange", wakeUp);
+      }
+      if (sw?.removeEventListener) {
+        sw.removeEventListener("message", onSwMessage);
       }
       if (availableOrdersRequestRef.current.controller) {
         availableOrdersRequestRef.current.controller.abort();
@@ -687,12 +718,43 @@ const DeliveryLayout = () => {
       document.addEventListener("visibilitychange", wakeUp);
     }
 
+    const onSwMessage = async (event) => {
+      if (cancelled) return;
+      if (event?.data?.type !== "push:background_message") return;
+      const evtType = event?.data?.data?.eventType;
+      if (
+        evtType !== "NEW_DELIVERY_BROADCAST" &&
+        evtType !== "NEW_RETURN_BROADCAST"
+      ) {
+        return;
+      }
+      if (activeOrderRef.current || suppressIncomingModal) return;
+      try {
+        const res = await fetchAvailableOrders();
+        if (cancelled || !res) return;
+        if (res.data?.success) {
+          const availableOrders = res.data.results || res.data.result || [];
+          applyAvailableOrdersList(availableOrders);
+        }
+      } catch {
+        /* ignore */
+      }
+    };
+
+    const sw = typeof navigator !== "undefined" ? navigator.serviceWorker : null;
+    if (sw?.addEventListener) {
+      sw.addEventListener("message", onSwMessage);
+    }
+
     return () => {
       cancelled = true;
       if (timer) clearTimeout(timer);
       if (typeof window !== "undefined") {
         window.removeEventListener("focus", wakeUp);
         document.removeEventListener("visibilitychange", wakeUp);
+      }
+      if (sw?.removeEventListener) {
+        sw.removeEventListener("message", onSwMessage);
       }
       if (notificationsRequestRef.current.controller) {
         notificationsRequestRef.current.controller.abort();

@@ -246,7 +246,7 @@ export const AuthProvider = ({ children }) => {
                     if (hasRegisteredFcmToken(currentRole)) return;
 
                     const permission = typeof Notification !== 'undefined' ? Notification.permission : 'default';
-                    if (permission === 'granted') {
+                    if (permission === 'granted' || (typeof window !== 'undefined' && window.Flutter)) {
                         await ensureFcmTokenRegistered({
                             role: currentRole,
                             platform: 'web'
