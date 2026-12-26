@@ -1,7 +1,12 @@
 import Delivery from "../models/delivery.js";
 import Order from "../models/order.js";
-import jwt from "jsonwebtoken";
 import handleResponse from "../utils/helper.js";
+import {
+    endDeliverySession,
+    refreshDeliverySession,
+    signDeliveryAccessToken,
+    startDeliverySession,
+} from "../services/deliverySessionService.js";
 import { sendSmsIndiaHubOtp } from "../services/smsIndiaHubService.js";
 import { generateOTP, useRealSMS, MOCK_OTP } from "../utils/otp.js";
 import { checkLoginOtp, createLoginOtp, isTestOtpIdentifier, LOGIN_OTP_TTL_MINUTES } from "../utils/loginOtp.js";
@@ -13,12 +18,17 @@ import { getDeliveryApprovalState } from "../utils/deliveryApproval.js";
 
 const DEACTIVATED_MESSAGE = "Your delivery partner account is deactivated. Please contact support.";
 
-const generateToken = (delivery) =>
-    jwt.sign(
-        { id: delivery._id, role: "delivery" },
-        process.env.JWT_SECRET,
-        { expiresIn: "7d" }
-    );
+const generateToken = signDeliveryAccessToken;
+
+// Persist the login: HttpOnly refresh cookie + server-side session record.
+// A failure here must never block an otherwise successful login.
+const openSession = async (req, res, delivery) => {
+    try {
+        await startDeliverySession(req, res, delivery);
+    } catch (error) {
+        console.error("Failed to start delivery session:", error?.message);
+    }
+};
 
 /* ===============================
    SIGNUP – Send OTP
@@ -343,6 +353,7 @@ export const verifyDeliveryOTP = async (req, res) => {
         await delivery.save();
 
         const token = generateToken(delivery);
+        await openSession(req, res, delivery);
 
         return handleResponse(res, 200, "Login successful", {
             token,
@@ -403,11 +414,36 @@ export const loginDeliveryWithPassword = async (req, res) => {
         await delivery.save();
 
         const token = generateToken(delivery);
+        await openSession(req, res, delivery);
 
         return handleResponse(res, 200, "Login successful", {
             token,
             delivery,
         });
+    } catch (error) {
+        return handleResponse(res, 500, error.message);
+    }
+};
+
+/* ===============================
+   REFRESH ACCESS TOKEN
+================================ */
+export const refreshDeliveryToken = async (req, res) => {
+    try {
+        const { token, delivery } = await refreshDeliverySession(req, res);
+        return handleResponse(res, 200, "Token refreshed", { token, delivery });
+    } catch (error) {
+        return handleResponse(res, error.statusCode || 401, error.message);
+    }
+};
+
+/* ===============================
+   LOGOUT – Revoke refresh session
+================================ */
+export const logoutDelivery = async (req, res) => {
+    try {
+        await endDeliverySession(req, res);
+        return handleResponse(res, 200, "Logged out");
     } catch (error) {
         return handleResponse(res, 500, error.message);
     }

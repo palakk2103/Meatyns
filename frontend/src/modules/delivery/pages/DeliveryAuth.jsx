@@ -62,7 +62,14 @@ const DeliveryAuth = () => {
   const { settings } = useSettings();
   const appName = settings?.appName || "App";
   const logoUrl = settings?.logoUrl || "";
-  const { login } = useAuth();
+  const { login, isAuthenticated, isLoading } = useAuth();
+
+  // Already logged in -> go straight to dashboard without asking for OTP again.
+  useEffect(() => {
+    if (!isLoading && isAuthenticated) {
+      navigate("/delivery/dashboard", { replace: true });
+    }
+  }, [isLoading, isAuthenticated, navigate]);
 
   // mode: "login" | "signup"
   const [mode, setMode] = useState("login");

@@ -4,6 +4,8 @@ import {
   loginDelivery,
   verifyDeliveryOTP,
   loginDeliveryWithPassword,
+  refreshDeliveryToken,
+  logoutDelivery,
   getDeliveryProfile,
   updateDeliveryProfile,
   deleteDeliveryAccount,
@@ -48,6 +50,8 @@ router.post(
 router.post("/send-login-otp", authRouteRateLimiter, otpRouteRateLimiter, loginDelivery);
 router.post("/verify-otp", authRouteRateLimiter, otpRouteRateLimiter, verifyDeliveryOTP);
 router.post("/login-password", authRouteRateLimiter, loginDeliveryWithPassword);
+router.post("/refresh", refreshDeliveryToken);
+router.post("/logout", logoutDelivery);
 
 // Profile routes
 router.get("/profile", verifyToken, getDeliveryProfile);

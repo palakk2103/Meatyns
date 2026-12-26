@@ -8,6 +8,7 @@ import {
     refreshCustomerAccessToken,
     REFRESH_RESULT,
 } from '@core/auth/customerSession';
+import { refreshDeliveryAccessToken } from '@core/auth/deliverySession';
 
 const AUTH_ENDPOINT_PREFIXES = [
     '/customer/login',
@@ -15,6 +16,11 @@ const AUTH_ENDPOINT_PREFIXES = [
     '/customer/send-',
     '/customer/refresh',
     '/customer/logout',
+    '/delivery/login',
+    '/delivery/verify-otp',
+    '/delivery/send-',
+    '/delivery/refresh',
+    '/delivery/logout',
 ];
 
 const ROLE_TO_STORAGE_KEY = {
@@ -107,10 +113,10 @@ axiosInstance.interceptors.request.use(
     }
 );
 
-// Response interceptor: on a 401 for a customer request, silently renew the
-// access token from the refresh cookie (single-flight) and retry once. Stored
-// tokens are only cleared when the server says the session is gone for good;
-// network trouble never logs the customer out.
+// Response interceptor: on a 401 for a customer or delivery request, silently
+// renew the access token from the refresh cookie (single-flight) and retry
+// once. Stored tokens are only cleared when the server says the session is
+// gone for good; network trouble never logs the user out.
 axiosInstance.interceptors.response.use(
     (response) => response,
     async (error) => {
@@ -126,14 +132,22 @@ axiosInstance.interceptors.response.use(
                 originalRequest.headers?.get?.('Authorization') ||
                 ''
         ).replace(/^Bearer\s+/i, '');
-        const wasCustomerRequest = decodeToken(sentAuth)?.role === 'customer';
+        const tokenRole = decodeToken(sentAuth)?.role;
         const isAuthEndpoint = AUTH_ENDPOINT_PREFIXES.some((p) => url.startsWith(p));
 
-        if (wasCustomerRequest && !isAuthEndpoint) {
-            const result = await refreshCustomerAccessToken();
-            if (result.status === REFRESH_RESULT.OK) {
-                originalRequest.headers.Authorization = `Bearer ${result.token}`;
-                return axiosInstance(originalRequest);
+        if (!isAuthEndpoint) {
+            if (tokenRole === 'customer') {
+                const result = await refreshCustomerAccessToken();
+                if (result.status === REFRESH_RESULT.OK) {
+                    originalRequest.headers.Authorization = `Bearer ${result.token}`;
+                    return axiosInstance(originalRequest);
+                }
+            } else if (tokenRole === 'delivery') {
+                const result = await refreshDeliveryAccessToken();
+                if (result.status === REFRESH_RESULT.OK) {
+                    originalRequest.headers.Authorization = `Bearer ${result.token}`;
+                    return axiosInstance(originalRequest);
+                }
             }
         }
         return Promise.reject(error);

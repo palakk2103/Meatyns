@@ -2,11 +2,12 @@ import axiosInstance from "@core/api/axios";
 
 export const deliveryApi = {
   loginWithPassword: (data) =>
-    axiosInstance.post("/delivery/login-password", data),
+    axiosInstance.post("/delivery/login-password", data, { withCredentials: true }),
   sendLoginOtp: (data) => axiosInstance.post("/delivery/send-login-otp", data),
   sendSignupOtp: (data) =>
     axiosInstance.post("/delivery/send-signup-otp", data),
-  verifyOtp: (data) => axiosInstance.post("/delivery/verify-otp", data),
+  verifyOtp: (data) =>
+    axiosInstance.post("/delivery/verify-otp", data, { withCredentials: true }),
   getProfile: () => axiosInstance.get("/delivery/profile"),
   updateProfile: (data) => axiosInstance.put("/delivery/profile", data),
   reuploadDocument: (key, formData) => axiosInstance.post(`/delivery/documents/${key}`, formData),

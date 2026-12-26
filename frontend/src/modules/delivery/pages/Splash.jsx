@@ -2,18 +2,21 @@ import React, { useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { Truck } from "lucide-react";
 import { useSettings } from "@core/context/SettingsContext";
+import { useAuth } from "@core/context/AuthContext";
 
 const Splash = () => {
   const navigate = useNavigate();
   const { settings } = useSettings();
+  const { isAuthenticated, isLoading } = useAuth();
   const appName = settings?.appName || "App";
 
   useEffect(() => {
+    if (isLoading) return undefined;
     const timer = setTimeout(() => {
-      navigate("/delivery/login");
+      navigate(isAuthenticated ? "/delivery/dashboard" : "/delivery/auth", { replace: true });
     }, 2500);
     return () => clearTimeout(timer);
-  }, [navigate]);
+  }, [navigate, isAuthenticated, isLoading]);
 
   return (
     <div className="min-h-screen bg-white flex flex-col items-center justify-center text-gray-900 relative overflow-hidden">
