@@ -217,32 +217,39 @@ export function printSellerOrderBill(order) {
     <meta charset="utf-8" />
     <title>Bill - #${escapeHtml(order.id)}</title>
     <style>
-        @page { margin: 2mm; }
-        * { box-sizing: border-box; font-family: Arial, Helvetica, sans-serif; }
-        body { margin: 16px auto; max-width: 420px; color: #0f172a; font-size: 13px; }
+        @page { size: 80mm auto; margin: 2mm; }
+        * { box-sizing: border-box; font-family: Arial, Helvetica, sans-serif; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+        html, body { margin: 0; padding: 0; color: #000; background: #fff; font-size: 11.5px; line-height: 1.35; }
+        body { margin: 12px auto; width: 72mm; max-width: 72mm; }
         .center { text-align: center; }
-        .brand { font-size: 22px; font-weight: 900; letter-spacing: 0.5px; }
-        .status-badge { display: inline-block; margin-top: 4px; padding: 2px 10px; font-size: 11px; font-weight: 800; border: 1.5px solid #0f172a; border-radius: 4px; letter-spacing: 0.8px; }
-        .store-name { font-size: 14px; font-weight: 800; margin-top: 6px; }
-        .muted { color: #334155; font-size: 11.5px; margin-top: 2px; line-height: 1.35; }
-        .divider { border-top: 1.5px solid #0f172a; margin: 10px 0; }
-        .divider-dashed { border-top: 1px dashed #64748b; margin: 8px 0; }
-        .meta-row { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; margin-top: 3px; }
-        table { width: 100%; border-collapse: collapse; margin: 6px 0; }
-        th, td { padding: 6px 3px; text-align: left; vertical-align: top; }
-        th { font-size: 11px; text-transform: uppercase; color: #0f172a; border-top: 1.5px solid #0f172a; border-bottom: 1.5px solid #0f172a; }
-        .num { text-align: right; white-space: nowrap; }
-        .item-name { font-weight: 700; font-size: 12.5px; }
-        .variant { font-size: 11.5px; color: #334155; margin-top: 1px; font-weight: 600; }
-        .unavailable td { color: #94a3b8; text-decoration: line-through; }
-        .tag { display: inline-block; margin-left: 4px; font-size: 9px; font-weight: 700; padding: 1px 4px; border: 1px solid #e11d48; color: #e11d48; border-radius: 3px; text-decoration: none; }
-        .tot-qty-row { display: flex; justify-content: space-between; font-weight: 700; font-size: 12.5px; padding: 6px 0; border-top: 1.5px solid #0f172a; border-bottom: 1.5px solid #0f172a; }
-        .summary { margin-top: 8px; }
-        .summary-row { display: flex; justify-content: space-between; margin-bottom: 4px; font-size: 12px; }
-        .summary-total { border-top: 1.5px solid #0f172a; border-bottom: 1.5px solid #0f172a; padding: 7px 0; margin: 6px 0; font-size: 15px; font-weight: 900; display: flex; justify-content: space-between; }
-        .paid-line { font-size: 12px; font-weight: 700; margin-top: 4px; }
-        .footer { margin-top: 14px; text-align: center; font-size: 11px; color: #475569; }
-        @media print { body { margin: 4px auto; max-width: 100%; } }
+        .brand { font-size: 20px; font-weight: 900; letter-spacing: 0.5px; color: #000; }
+        .status-badge { display: inline-block; margin-top: 4px; padding: 2px 8px; font-size: 10.5px; font-weight: 800; border: 1.5px solid #000; border-radius: 3px; letter-spacing: 0.8px; color: #000; }
+        .store-name { font-size: 12.5px; font-weight: 800; margin-top: 5px; color: #000; }
+        .muted { color: #000; font-size: 10.5px; margin-top: 2px; line-height: 1.3; overflow-wrap: anywhere; word-break: break-word; }
+        .divider { border-top: 1.5px solid #000; margin: 8px 0; }
+        .divider-dashed { border-top: 1px dashed #000; margin: 7px 0; }
+        .meta-row { display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 4px; font-size: 11px; margin-top: 3px; }
+        table { width: 100%; border-collapse: collapse; margin: 6px 0; table-layout: fixed; }
+        th, td { padding: 4px 2px; text-align: left; vertical-align: top; color: #000; }
+        th { font-size: 10px; text-transform: uppercase; border-top: 1.5px solid #000; border-bottom: 1.5px solid #000; }
+        th.col-item { width: 44%; }
+        th.col-qty { width: 13%; }
+        th.col-price { width: 20%; }
+        th.col-amt { width: 23%; }
+        .num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+        .item-name { font-weight: 700; font-size: 11px; overflow-wrap: anywhere; word-break: break-word; }
+        .variant { font-size: 10px; color: #000; margin-top: 1px; font-weight: 600; }
+        .unavailable td { color: #555; text-decoration: line-through; }
+        .tag { display: inline-block; margin-left: 3px; font-size: 8.5px; font-weight: 700; padding: 1px 3px; border: 1px solid #000; color: #000; border-radius: 2px; text-decoration: none; }
+        .tot-qty-row { display: flex; justify-content: space-between; font-weight: 700; font-size: 11.5px; padding: 5px 0; border-top: 1.5px solid #000; border-bottom: 1.5px solid #000; }
+        .summary { margin-top: 6px; }
+        .summary-row { display: flex; justify-content: space-between; margin-bottom: 3px; font-size: 11px; }
+        .summary-total { border-top: 1.5px solid #000; border-bottom: 1.5px solid #000; padding: 6px 0; margin: 5px 0; font-size: 13.5px; font-weight: 900; display: flex; justify-content: space-between; }
+        .paid-line { font-size: 11px; font-weight: 700; margin-top: 4px; overflow-wrap: anywhere; }
+        .footer { margin-top: 10px; text-align: center; font-size: 10.5px; color: #000; }
+        @media print {
+            html, body { width: 72mm; max-width: 72mm; margin: 0 auto; padding: 0; }
+        }
     </style>
 </head>
 <body>
@@ -272,10 +279,10 @@ export function printSellerOrderBill(order) {
     <table>
         <thead>
             <tr>
-                <th>Item</th>
-                <th class="num">Qty.</th>
-                <th class="num">Price</th>
-                <th class="num">Amount</th>
+                <th class="col-item">Item</th>
+                <th class="col-qty num">Qty.</th>
+                <th class="col-price num">Price</th>
+                <th class="col-amt num">Amount</th>
             </tr>
         </thead>
         <tbody>
