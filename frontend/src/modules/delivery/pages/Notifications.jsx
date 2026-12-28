@@ -7,6 +7,7 @@ import {
   CheckCircle,
   Clock,
   Trash2,
+  RefreshCw,
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
@@ -20,11 +21,63 @@ import {
 } from "@/core/services/orderSocket";
 import { createSocketTokenReader } from "@core/utils/authStorage";
 import { STORAGE_KEYS } from "@core/utils/storage";
+import {
+  ensureFcmTokenRegistered,
+  getStoredFcmToken,
+} from "@core/firebase/pushClient";
 
 const Notifications = () => {
   const navigate = useNavigate();
   const [notifications, setNotifications] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [pushChecking, setPushChecking] = useState(false);
+  const [pushStatus, setPushStatus] = useState(() => ({
+    isFlutter: typeof window !== "undefined" && Boolean(window.Flutter),
+    permission:
+      typeof window !== "undefined" && typeof window.Notification !== "undefined"
+        ? window.Notification.permission
+        : "unavailable",
+    token: getStoredFcmToken("delivery"),
+    error: "",
+    ok: false,
+  }));
+
+  const handleEnablePush = async () => {
+    setPushChecking(true);
+    const isFlutter = typeof window !== "undefined" && Boolean(window.Flutter);
+    try {
+      const savedToken = await ensureFcmTokenRegistered({
+        role: "delivery",
+        platform: isFlutter ? "app" : "web",
+      });
+      setPushStatus({
+        isFlutter,
+        permission:
+          typeof window !== "undefined" && typeof window.Notification !== "undefined"
+            ? window.Notification.permission
+            : "managed-by-app",
+        token: savedToken,
+        error: "",
+        ok: true,
+      });
+      toast.success("Push alerts enabled & synced!");
+    } catch (error) {
+      const msg = error?.response?.data?.message || error?.message || "Failed to enable push";
+      setPushStatus({
+        isFlutter,
+        permission:
+          typeof window !== "undefined" && typeof window.Notification !== "undefined"
+            ? window.Notification.permission
+            : "unavailable",
+        token: getStoredFcmToken("delivery"),
+        error: msg,
+        ok: false,
+      });
+      toast.error(msg);
+    } finally {
+      setPushChecking(false);
+    }
+  };
 
   const fetchNotifications = async () => {
     try {
@@ -139,7 +192,48 @@ const Notifications = () => {
         </div>
       </div>
 
-      <div className="max-w-lg mx-auto p-4">
+      <div className="max-w-lg mx-auto p-4 space-y-3">
+        {/* Push notification status & manual sync */}
+        <Card className="p-3.5 border border-gray-200 shadow-sm bg-white">
+          <div className="flex items-start justify-between gap-3">
+            <div className="text-xs text-gray-700 space-y-1 min-w-0">
+              <p className="font-bold text-gray-900">Order Alert Notifications</p>
+              <p className="text-[11px] text-gray-500">
+                App bridge:{" "}
+                <span className={pushStatus.isFlutter ? "text-green-700 font-semibold" : "text-amber-700 font-semibold"}>
+                  {pushStatus.isFlutter ? "Flutter APK" : "Browser / No Flutter bridge"}
+                </span>
+                {" • "}Permission:{" "}
+                <span className="font-semibold">{pushStatus.permission}</span>
+              </p>
+              {pushStatus.token ? (
+                <p className="text-[11px] text-green-700 font-medium break-all">
+                  Token: {pushStatus.token.slice(0, 18)}... {pushStatus.ok ? "(Synced)" : ""}
+                </p>
+              ) : (
+                <p className="text-[11px] text-red-600 font-medium">
+                  No FCM token saved on this device.
+                </p>
+              )}
+              {pushStatus.error && (
+                <p className="text-[11px] text-red-600 font-semibold break-words">
+                  Error: {pushStatus.error}
+                </p>
+              )}
+            </div>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={pushChecking}
+              onClick={handleEnablePush}
+              className="shrink-0 text-xs font-bold gap-1.5"
+            >
+              <RefreshCw size={13} className={pushChecking ? "animate-spin" : ""} />
+              {pushChecking ? "Checking..." : "Enable / Sync"}
+            </Button>
+          </div>
+        </Card>
+
         {loading ? (
           <div className="flex justify-center py-20">
             <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-primary"></div>
