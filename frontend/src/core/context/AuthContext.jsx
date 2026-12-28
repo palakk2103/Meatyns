@@ -314,7 +314,11 @@ export const AuthProvider = ({ children }) => {
                 }) => {
                     if (cancelled) return;
                     await startForegroundPushListener();
-                    if (hasRegisteredFcmToken(currentRole)) return;
+                    // Delivery riders and sellers rely on urgent ring alerts: always
+                    // re-sync their FCM token on app load/login so a server-side
+                    // FCM_TOKEN_INVALID never leaves them permanently unreachable.
+                    const alwaysSync = currentRole === 'delivery' || currentRole === 'seller';
+                    if (!alwaysSync && hasRegisteredFcmToken(currentRole)) return;
 
                     const permission = typeof Notification !== 'undefined' ? Notification.permission : 'default';
                     if (permission === 'granted' || (typeof window !== 'undefined' && window.Flutter)) {

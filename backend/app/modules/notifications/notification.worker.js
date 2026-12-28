@@ -125,6 +125,7 @@ async function refreshQueueMetrics() {
 
 async function deactivateInvalidTokens(tokens = [], responses = []) {
   const invalidTokenIds = [];
+  const invalidReasons = [];
 
   responses.forEach((response, index) => {
     if (response?.success) return;
@@ -133,12 +134,23 @@ async function deactivateInvalidTokens(tokens = [], responses = []) {
     const tokenDoc = tokens[index];
     if (tokenDoc?._id) {
       invalidTokenIds.push(tokenDoc._id);
+      invalidReasons.push({
+        tokenId: String(tokenDoc._id),
+        code,
+        message: String(response?.error?.message || ""),
+      });
     }
   });
 
   if (!invalidTokenIds.length) {
     return 0;
   }
+
+  logger.warn("Deactivating invalid FCM tokens", {
+    scope: "notificationWorker",
+    count: invalidTokenIds.length,
+    reasons: invalidReasons,
+  });
 
   await PushToken.updateMany(
     { _id: { $in: invalidTokenIds } },
