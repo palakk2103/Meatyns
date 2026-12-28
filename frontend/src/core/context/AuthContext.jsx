@@ -301,50 +301,70 @@ export const AuthProvider = ({ children }) => {
     useEffect(() => {
         if (!token) return;
         let cancelled = false;
+        let retryTimer = null;
         let cleanupDeferredRegistration = null;
+        const maxAttempts = 3;
 
-        // Fire-and-forget; never block auth/profile load.
-        setTimeout(() => {
-            import('@core/firebase/pushClient')
-                .then(async ({
+        const runRegistration = async (attempt = 1) => {
+            try {
+                const {
                     ensureFcmTokenRegistered,
                     hasRegisteredFcmToken,
                     startForegroundPushListener,
                     scheduleFcmRegistrationOnUserGesture
-                }) => {
-                    if (cancelled) return;
-                    await startForegroundPushListener();
-                    // Delivery riders and sellers rely on urgent ring alerts: always
-                    // re-sync their FCM token on app load/login so a server-side
-                    // FCM_TOKEN_INVALID never leaves them permanently unreachable.
-                    const alwaysSync = currentRole === 'delivery' || currentRole === 'seller';
-                    if (!alwaysSync && hasRegisteredFcmToken(currentRole)) return;
+                } = await import('@core/firebase/pushClient');
+                if (cancelled) return;
+                await startForegroundPushListener();
+                // Delivery riders and sellers rely on urgent ring alerts: always
+                // re-sync their FCM token on app load/login so a server-side
+                // FCM_TOKEN_INVALID never leaves them permanently unreachable.
+                const alwaysSync = currentRole === 'delivery' || currentRole === 'seller';
+                if (!alwaysSync && hasRegisteredFcmToken(currentRole)) return;
 
-                    const permission = typeof Notification !== 'undefined' ? Notification.permission : 'default';
-                    if (permission === 'granted' || (typeof window !== 'undefined' && window.Flutter)) {
-                        await ensureFcmTokenRegistered({
-                            role: currentRole,
-                            platform: 'web'
-                        });
-                        return;
-                    }
-
-                    cleanupDeferredRegistration = scheduleFcmRegistrationOnUserGesture({
+                const isFlutter = typeof window !== 'undefined' && Boolean(window.Flutter);
+                const permission = typeof Notification !== 'undefined' ? Notification.permission : 'default';
+                if (permission === 'granted' || isFlutter) {
+                    await ensureFcmTokenRegistered({
                         role: currentRole,
-                        platform: 'web',
-                        onError: (error) => {
-                            console.warn('[push] Deferred registration failed:', error?.message || error);
-                        },
+                        platform: isFlutter ? 'app' : 'web'
                     });
-                })
-                .catch((error) => {
-                    // Permission denied / unsupported / any error: user can retry later from push-enabled actions.
-                    console.warn('[push] Auto-registration skipped:', error?.message || error);
+                    return;
+                }
+
+                // In Flutter WebView, window.Flutter may inject slightly after first render;
+                // retry a couple times before falling back to user-gesture web registration.
+                if (attempt < maxAttempts && typeof window !== 'undefined' && typeof window.Notification === 'undefined') {
+                    retryTimer = setTimeout(() => {
+                        if (!cancelled) runRegistration(attempt + 1);
+                    }, attempt * 2000);
+                    return;
+                }
+
+                cleanupDeferredRegistration = scheduleFcmRegistrationOnUserGesture({
+                    role: currentRole,
+                    platform: 'web',
+                    onError: (error) => {
+                        console.warn('[push] Deferred registration failed:', error?.message || error);
+                    },
                 });
-        }, 0);
+            } catch (error) {
+                if (attempt < maxAttempts && (currentRole === 'delivery' || currentRole === 'seller')) {
+                    retryTimer = setTimeout(() => {
+                        if (!cancelled) runRegistration(attempt + 1);
+                    }, attempt * 3000);
+                    return;
+                }
+                // Permission denied / unsupported / any error: user can retry later from push-enabled actions.
+                console.warn('[push] Auto-registration skipped:', error?.message || error);
+            }
+        };
+
+        const startTimer = setTimeout(() => runRegistration(1), 0);
 
         return () => {
             cancelled = true;
+            clearTimeout(startTimer);
+            if (retryTimer) clearTimeout(retryTimer);
             if (typeof cleanupDeferredRegistration === 'function') {
                 cleanupDeferredRegistration();
             }

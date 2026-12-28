@@ -41,6 +41,12 @@ export function describePushSupport() {
     return { supported: false, reason: "no-window" };
   }
 
+  // Android/iOS WebView often has window.Notification === undefined, so check
+  // the native Flutter bridge FIRST before falling back to browser checks.
+  if (window.Flutter) {
+    return { supported: true, reason: "flutter-native" };
+  }
+
   if (!window.isSecureContext) {
     return { supported: false, reason: "insecure-context" };
   }
@@ -63,10 +69,6 @@ export function describePushSupport() {
       reason: "no-notification-api",
       message: "Push notifications are not supported in this browser.",
     };
-  }
-
-  if (window.Flutter) {
-    return { supported: true, reason: "flutter-native" };
   }
 
   return { supported: true, reason: "ok" };
