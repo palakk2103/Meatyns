@@ -45,13 +45,15 @@ export function normalizeStoredToken(rawValue) {
 export function getStoredAuthToken(storageKey, { allowExpired = false } = {}) {
   const normalized = normalizeStoredToken(rawGet(storageKey));
   if (!normalized) return null;
-  // A customer or delivery partner with a refresh session keeps their
+  // A customer, seller, or delivery partner with a refresh session keeps their
   // (expired) access token so the API layer can silently renew it instead of
   // treating them as logged out.
   const keepExpired =
     allowExpired ||
     (storageKey === STORAGE_KEYS.AUTH_CUSTOMER &&
       rawGet(STORAGE_KEYS.AUTH_CUSTOMER_SESSION) === "1") ||
+    (storageKey === STORAGE_KEYS.AUTH_SELLER &&
+      rawGet(STORAGE_KEYS.AUTH_SELLER_SESSION) === "1") ||
     (storageKey === STORAGE_KEYS.AUTH_DELIVERY &&
       rawGet(STORAGE_KEYS.AUTH_DELIVERY_SESSION) === "1");
   if (!keepExpired && isTokenExpired(normalized)) {

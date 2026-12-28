@@ -19,6 +19,8 @@ export const STORAGE_KEYS = Object.freeze({
     // Non-sensitive marker: this browser holds a server-side refresh session (HttpOnly cookie).
     AUTH_CUSTOMER_SESSION: 'auth_customer_session',
     AUTH_SELLER: 'auth_seller',
+    // Non-sensitive marker: this browser holds a server-side refresh session (HttpOnly cookie).
+    AUTH_SELLER_SESSION: 'auth_seller_session',
     AUTH_ADMIN: 'auth_admin',
     AUTH_DELIVERY: 'auth_delivery',
     // Non-sensitive marker: this browser holds a server-side refresh session (HttpOnly cookie).

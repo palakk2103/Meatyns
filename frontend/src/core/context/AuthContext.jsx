@@ -21,6 +21,14 @@ import {
     subscribeDeliverySession,
 } from '@core/auth/deliverySession';
 import {
+    clearSellerSessionHint,
+    endSellerSessionRemote,
+    hasSellerSessionHint,
+    markSellerSession,
+    refreshSellerAccessToken,
+    subscribeSellerSession,
+} from '@core/auth/sellerSession';
+import {
     getActiveRole,
     subscribeActiveRole,
 } from '@core/auth/activeRoleStore';
@@ -68,8 +76,8 @@ export const AuthProvider = ({ children }) => {
     userRef.current = user;
     const [isLoading, setIsLoading] = useState(true);
 
-    // Session restoration (customer & delivery): when the app opens with no
-    // usable access token (expired, or storage evicted) but a refresh cookie
+    // Session restoration (customer, seller & delivery): when the app opens with
+    // no usable access token (expired, or storage evicted) but a refresh cookie
     // may exist, renew BEFORE deciding whether the user is logged in. Guards
     // and the profile fetch wait on `sessionReady` so a refresh/reopen never
     // flashes login.
@@ -77,6 +85,10 @@ export const AuthProvider = ({ children }) => {
         const initialRole = getActiveRole();
         if (initialRole === 'customer') {
             const t = getStoredAuthToken(ROLE_STORAGE_KEYS.customer);
+            return Boolean(t) && !isTokenExpired(t);
+        }
+        if (initialRole === 'seller') {
+            const t = getStoredAuthToken(ROLE_STORAGE_KEYS.seller);
             return Boolean(t) && !isTokenExpired(t);
         }
         if (initialRole === 'delivery') {
@@ -109,7 +121,7 @@ export const AuthProvider = ({ children }) => {
         };
     }, []);
 
-    // One-shot restore on app start (customer / delivery portal).
+    // One-shot restore on app start (customer / seller / delivery portal).
     useEffect(() => {
         if (sessionReady) return undefined;
         let cancelled = false;
@@ -117,8 +129,15 @@ export const AuthProvider = ({ children }) => {
         const restoreFn =
             initialRole === 'delivery'
                 ? refreshDeliveryAccessToken
-                : refreshCustomerAccessToken;
-        const roleKey = initialRole === 'delivery' ? 'delivery' : 'customer';
+                : initialRole === 'seller'
+                  ? refreshSellerAccessToken
+                  : refreshCustomerAccessToken;
+        const roleKey =
+            initialRole === 'delivery'
+                ? 'delivery'
+                : initialRole === 'seller'
+                  ? 'seller'
+                  : 'customer';
 
         restoreFn().then((result) => {
             if (cancelled) return;
@@ -134,6 +153,25 @@ export const AuthProvider = ({ children }) => {
         };
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
+
+    // If the user switches into the seller portal in-SPA without a fresh
+    // access token, restore from the seller refresh cookie if present.
+    useEffect(() => {
+        if (currentRole !== 'seller') return undefined;
+        const t = authData.seller;
+        if (t && !isTokenExpired(t)) return undefined;
+        if (!t && !hasSellerSessionHint()) return undefined;
+        let cancelled = false;
+        refreshSellerAccessToken().then((result) => {
+            if (cancelled) return;
+            if (result.status === REFRESH_RESULT.OK) {
+                setAuthData((prev) => ({ ...prev, seller: result.token }));
+            }
+        });
+        return () => {
+            cancelled = true;
+        };
+    }, [currentRole, authData.seller]);
 
     // If the user switches into the delivery portal in-SPA without a fresh
     // access token, restore from the delivery refresh cookie if present.
@@ -165,6 +203,15 @@ export const AuthProvider = ({ children }) => {
                 setAuthData((prev) => (prev.customer ? { ...prev, customer: null } : prev));
             }
         });
+        const unsubSeller = subscribeSellerSession((event) => {
+            if (event.type === 'refreshed') {
+                setAuthData((prev) =>
+                    prev.seller === event.token ? prev : { ...prev, seller: event.token }
+                );
+            } else if (event.type === 'invalid') {
+                setAuthData((prev) => (prev.seller ? { ...prev, seller: null } : prev));
+            }
+        });
         const unsubDelivery = subscribeDeliverySession((event) => {
             if (event.type === 'refreshed') {
                 setAuthData((prev) =>
@@ -176,6 +223,7 @@ export const AuthProvider = ({ children }) => {
         });
         return () => {
             unsubCustomer();
+            unsubSeller();
             unsubDelivery();
         };
     }, []);
@@ -202,6 +250,29 @@ export const AuthProvider = ({ children }) => {
             window.removeEventListener('focus', renewIfNeeded);
         };
     }, [customerToken]);
+
+    // Renew the seller access token shortly before it expires, and whenever
+    // the tab regains focus / connectivity.
+    const sellerToken = authData.seller;
+    useEffect(() => {
+        if (!sellerToken) return undefined;
+        let timer = null;
+        const renewIfNeeded = () => {
+            if (msUntilExpiry(sellerToken) <= 60 * 1000) refreshSellerAccessToken();
+        };
+        const delay = Math.min(
+            Math.max(msUntilExpiry(sellerToken) - 60 * 1000, 5000),
+            2 ** 31 - 1
+        );
+        timer = setTimeout(renewIfNeeded, delay);
+        window.addEventListener('online', renewIfNeeded);
+        window.addEventListener('focus', renewIfNeeded);
+        return () => {
+            clearTimeout(timer);
+            window.removeEventListener('online', renewIfNeeded);
+            window.removeEventListener('focus', renewIfNeeded);
+        };
+    }, [sellerToken]);
 
     // Renew the delivery access token shortly before it expires, and whenever
     // the tab regains focus / connectivity.
@@ -290,12 +361,14 @@ export const AuthProvider = ({ children }) => {
                     setUser(response.data.result);
                 } catch (error) {
                     console.error('Failed to fetch profile:', error);
-                    // Customer and delivery 401s are handled by the API layer: it
-                    // already tried a silent refresh and only clears credentials
-                    // if the session is truly gone (never on network trouble).
+                    // Customer, seller, and delivery 401s are handled by the API
+                    // layer: it already tried a silent refresh and only clears
+                    // credentials if the session is truly gone (never on network
+                    // trouble).
                     if (
                         error.response?.status === 401 &&
                         currentRole !== 'customer' &&
+                        currentRole !== 'seller' &&
                         currentRole !== 'delivery'
                     ) {
                         const storageKey = ROLE_STORAGE_KEYS[currentRole];
@@ -303,8 +376,15 @@ export const AuthProvider = ({ children }) => {
                             rawRemove(storageKey);
                         }
                         setAuthData((prev) => ({ ...prev, [currentRole]: null }));
+                        setUser(null);
+                    } else if (
+                        error.response?.status === 401 ||
+                        error.response?.status === 403
+                    ) {
+                        setUser(null);
                     }
-                    setUser(null);
+                    // On transient errors (network/timeout/5xx), keep existing user
+                    // so ProtectedRoute does not bounce an active session to pending-approval.
                 } finally {
                     setIsLoading(false);
                 }
@@ -333,6 +413,7 @@ export const AuthProvider = ({ children }) => {
             rawRemove(STORAGE_KEYS.WISHLIST);
 
             if (role === 'customer') markCustomerSession();
+            if (role === 'seller') markSellerSession();
             if (role === 'delivery') markDeliverySession();
 
             setAuthData(prev => ({ ...prev, [role]: userData.token }));
@@ -367,6 +448,10 @@ export const AuthProvider = ({ children }) => {
         if (currentRole === 'customer') {
             await endCustomerSessionRemote();
             clearCustomerSessionHint();
+        }
+        if (currentRole === 'seller') {
+            await endSellerSessionRemote();
+            clearSellerSessionHint();
         }
         if (currentRole === 'delivery') {
             await endDeliverySessionRemote();

@@ -1,6 +1,11 @@
 import Seller from "../models/seller.js";
-import jwt from "jsonwebtoken";
 import handleResponse from "../utils/helper.js";
+import {
+    endSellerSession,
+    refreshSellerSession,
+    signSellerAccessToken,
+    startSellerSession,
+} from "../services/sellerSessionService.js";
 import {
     issueSellerVerificationOtp,
     verifySellerOtpCode,
@@ -14,10 +19,17 @@ import { sendLoginOtpEmail } from "../services/emailService.js";
    Utils
 ================================ */
 
-const generateToken = (seller) =>
-    jwt.sign({ id: seller._id, role: "seller" }, process.env.JWT_SECRET, {
-        expiresIn: "7d",
-    });
+const generateToken = signSellerAccessToken;
+
+// Persist the login: HttpOnly refresh cookie + server-side session record.
+// A failure here must never block an otherwise successful login.
+const openSession = async (req, res, seller) => {
+    try {
+        await startSellerSession(req, res, seller);
+    } catch (error) {
+        console.error("Failed to start seller session:", error?.message);
+    }
+};
 
 const SELLER_DOCUMENT_FIELDS = {
     tradeLicense: "Trade License",
@@ -322,6 +334,7 @@ export const loginSeller = async (req, res) => {
         await seller.save();
 
         const token = generateToken(seller);
+        await openSession(req, res, seller);
 
         return handleResponse(res, 200, "Login successful", {
             token,
@@ -409,10 +422,35 @@ export const verifySellerLoginOtp = async (req, res) => {
         await seller.save();
 
         const token = generateToken(seller);
+        await openSession(req, res, seller);
         return handleResponse(res, 200, "Login successful", {
             token,
             seller,
         });
+    } catch (error) {
+        return handleResponse(res, 500, error.message);
+    }
+};
+
+/* ===============================
+   REFRESH ACCESS TOKEN
+================================ */
+export const refreshSellerToken = async (req, res) => {
+    try {
+        const { token, seller } = await refreshSellerSession(req, res);
+        return handleResponse(res, 200, "Token refreshed", { token, seller });
+    } catch (error) {
+        return handleResponse(res, error.statusCode || 401, error.message);
+    }
+};
+
+/* ===============================
+   LOGOUT – Revoke refresh session
+================================ */
+export const logoutSeller = async (req, res) => {
+    try {
+        await endSellerSession(req, res);
+        return handleResponse(res, 200, "Logged out");
     } catch (error) {
         return handleResponse(res, 500, error.message);
     }

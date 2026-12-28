@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useNavigate, Link, useSearchParams } from "react-router-dom";
 import { useAuth } from "@core/context/AuthContext";
@@ -149,9 +149,23 @@ const Auth = () => {
     setSearchParams(nextParams);
   };
   const [isMapOpen, setIsMapOpen] = useState(false);
-  const { login } = useAuth();
+  const { login, isAuthenticated, isLoading: authLoading, user } = useAuth();
   const { settings } = useSettings();
   const navigate = useNavigate();
+
+  // Already logged in -> go straight to seller dashboard without asking to log in again.
+  useEffect(() => {
+    if (authLoading || !isAuthenticated || !user) return;
+    const applicationStatus =
+      user.applicationStatus || (user.isVerified ? "approved" : "pending");
+    const isApproved =
+      user.isVerified === true &&
+      user.isActive === true &&
+      applicationStatus === "approved";
+    if (isApproved) {
+      navigate("/seller", { replace: true });
+    }
+  }, [authLoading, isAuthenticated, user, navigate]);
   const appName = settings?.appName || "App";
   const logoUrl = settings?.logoUrl || "";
   const [verifications, setVerifications] = useState({

@@ -2,9 +2,9 @@
 import axiosInstance from '@core/api/axios';
 
 export const sellerApi = {
-    login: (data) => axiosInstance.post('/seller/login', data),
+    login: (data) => axiosInstance.post('/seller/login', data, { withCredentials: true }),
     sendLoginOtp: (data) => axiosInstance.post('/seller/login-otp', data),
-    verifyLoginOtp: (data) => axiosInstance.post('/seller/verify-login-otp', data),
+    verifyLoginOtp: (data) => axiosInstance.post('/seller/verify-login-otp', data, { withCredentials: true }),
     signup: (data) => axiosInstance.post('/seller/signup', data),
     sendVerificationOtp: (data) => axiosInstance.post('/seller/verification/send-otp', data),
     verifyVerificationOtp: (data) => axiosInstance.post('/seller/verification/verify-otp', data),

@@ -9,6 +9,7 @@ import {
     REFRESH_RESULT,
 } from '@core/auth/customerSession';
 import { refreshDeliveryAccessToken } from '@core/auth/deliverySession';
+import { refreshSellerAccessToken } from '@core/auth/sellerSession';
 
 const AUTH_ENDPOINT_PREFIXES = [
     '/customer/login',
@@ -21,6 +22,12 @@ const AUTH_ENDPOINT_PREFIXES = [
     '/delivery/send-',
     '/delivery/refresh',
     '/delivery/logout',
+    '/seller/login',
+    '/seller/verify-login-otp',
+    '/seller/signup',
+    '/seller/verification/',
+    '/seller/refresh',
+    '/seller/logout',
 ];
 
 const ROLE_TO_STORAGE_KEY = {
@@ -113,9 +120,9 @@ axiosInstance.interceptors.request.use(
     }
 );
 
-// Response interceptor: on a 401 for a customer or delivery request, silently
-// renew the access token from the refresh cookie (single-flight) and retry
-// once. Stored tokens are only cleared when the server says the session is
+// Response interceptor: on a 401 for a customer, seller, or delivery request,
+// silently renew the access token from the refresh cookie (single-flight) and
+// retry once. Stored tokens are only cleared when the server says the session is
 // gone for good; network trouble never logs the user out.
 axiosInstance.interceptors.response.use(
     (response) => response,
@@ -138,6 +145,12 @@ axiosInstance.interceptors.response.use(
         if (!isAuthEndpoint) {
             if (tokenRole === 'customer') {
                 const result = await refreshCustomerAccessToken();
+                if (result.status === REFRESH_RESULT.OK) {
+                    originalRequest.headers.Authorization = `Bearer ${result.token}`;
+                    return axiosInstance(originalRequest);
+                }
+            } else if (tokenRole === 'seller') {
+                const result = await refreshSellerAccessToken();
                 if (result.status === REFRESH_RESULT.OK) {
                     originalRequest.headers.Authorization = `Bearer ${result.token}`;
                     return axiosInstance(originalRequest);

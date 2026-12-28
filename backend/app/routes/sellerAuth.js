@@ -6,6 +6,8 @@ import {
     verifySellerSignupOtp,
     sendSellerLoginOtp,
     verifySellerLoginOtp,
+    refreshSellerToken,
+    logoutSeller,
 } from "../controller/sellerAuthController.js";
 import { getSellerProfile, updateSellerProfile, updateSellerDocuments, viewSellerDocument, deleteSellerAccount, requestWithdrawal, getSellerBankDetails, updateSellerBankDetails, getNearbySellers, toggleStoreStatus, updateStoreHours, updateStoreHolidays } from "../controller/sellerController.js";
 import { getSellerStats, getSellerEarnings } from "../controller/sellerStatsController.js";
@@ -49,6 +51,8 @@ router.post(
 router.post("/login", authRouteRateLimiter, loginSeller);
 router.post("/login-otp", authRouteRateLimiter, otpRouteRateLimiter, sendSellerLoginOtp);
 router.post("/verify-login-otp", authRouteRateLimiter, otpRouteRateLimiter, verifySellerLoginOtp);
+router.post("/refresh", refreshSellerToken);
+router.post("/logout", logoutSeller);
 router.get("/nearby", getNearbySellers);
 
 // Profile routes
