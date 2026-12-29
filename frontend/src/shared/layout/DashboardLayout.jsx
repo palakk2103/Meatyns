@@ -200,22 +200,6 @@ const DashboardLayout = ({ children, navItems, title }) => {
 
                 const unseenPendingOrders = pendingOrders.filter((o) => !shownOrderIdsRef.current.has(o.orderId));
 
-                if (unseenPendingOrders.length > 0 && isSellerAutoPrintEnabled()) {
-                    for (const pendingOrder of unseenPendingOrders) {
-                        if (hasOrderBeenAutoPrinted(pendingOrder.orderId)) continue;
-                        markOrderAutoPrinted(pendingOrder.orderId);
-                        const printed = printSellerOrderBill(
-                            formatSellerOrderForBill(pendingOrder),
-                            { silentIframe: true },
-                        );
-                        if (printed) {
-                            toast.info(`Auto-printing bill for Order #${pendingOrder.orderId}`);
-                        } else {
-                            toast.error(`Auto-print blocked for Order #${pendingOrder.orderId}. Please allow pop-ups.`);
-                        }
-                    }
-                }
-
                 const newOrder = unseenPendingOrders[0];
                 if (!newOrder || newOrderAlertRef.current) return;
 
@@ -391,11 +375,30 @@ const DashboardLayout = ({ children, navItems, title }) => {
     }, [newOrderAlert]);
 
     const handleAcceptOrder = async (orderId) => {
+        const acceptedOrder =
+            newOrderAlertRef.current?.orderId === orderId
+                ? newOrderAlertRef.current
+                : newOrderAlert?.orderId === orderId
+                  ? newOrderAlert
+                  : null;
         try {
             await sellerApi.updateOrderStatus(orderId, { status: 'confirmed' });
             toast.success(`Order #${orderId} Accepted!`);
             stopOrderRingtone();
             setNewOrderAlert(null);
+
+            if (acceptedOrder && isSellerAutoPrintEnabled() && !hasOrderBeenAutoPrinted(orderId)) {
+                markOrderAutoPrinted(orderId);
+                const printed = printSellerOrderBill(
+                    formatSellerOrderForBill(acceptedOrder),
+                    { silentIframe: true },
+                );
+                if (printed) {
+                    toast.info(`Auto-printing bill for Order #${orderId}`);
+                } else {
+                    toast.error(`Auto-print blocked for Order #${orderId}. Please allow pop-ups.`);
+                }
+            }
         } catch (error) {
             const msg =
                 error?.response?.data?.message ||

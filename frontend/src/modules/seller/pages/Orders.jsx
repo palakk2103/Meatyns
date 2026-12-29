@@ -29,6 +29,11 @@ import {
     downloadSellerOrderInvoicePdf,
 } from '../utils/sellerOrderInvoice';
 import SellerAutoPrintToggle from '../components/SellerAutoPrintToggle';
+import {
+    hasOrderBeenAutoPrinted,
+    isSellerAutoPrintEnabled,
+    markOrderAutoPrinted,
+} from '../utils/autoPrintPrefs';
 import { motion, AnimatePresence } from 'framer-motion';
 import { cn } from '@/lib/utils';
 import { getOrderBill, getOrderBillExtraRows } from '@/shared/utils/orderBill';
@@ -290,6 +295,26 @@ const Orders = () => {
         try {
             await sellerApi.updateOrderStatus(orderId, { status: newStatus.toLowerCase() });
             showToast(`Order status updated to ${newStatus}`, "success");
+
+            if (
+                String(newStatus || '').toLowerCase() === 'confirmed' &&
+                isSellerAutoPrintEnabled() &&
+                !hasOrderBeenAutoPrinted(orderId)
+            ) {
+                const targetOrder =
+                    (selectedOrder && selectedOrder.id === orderId ? selectedOrder : null) ||
+                    orders.find((o) => o.id === orderId);
+                if (targetOrder) {
+                    markOrderAutoPrinted(orderId);
+                    const printed = printSellerOrderBill(targetOrder, { silentIframe: true });
+                    if (printed) {
+                        showToast(`Auto-printing bill for Order #${orderId}`, "info");
+                    } else {
+                        showToast(`Auto-print blocked for Order #${orderId}. Please allow pop-ups.`, "error");
+                    }
+                }
+            }
+
             fetchOrders(); // Refresh orders
             if (selectedOrder && selectedOrder.id === orderId) {
                 setSelectedOrder({ ...selectedOrder, status: newStatus });
