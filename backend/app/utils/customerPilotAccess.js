@@ -30,8 +30,9 @@ const PILOT_PHONES = [
 ];
 
 // Cities where the customer app is live for everyone (within seller radius).
+// Empty by default so the customer app stays in testing/pilot mode everywhere.
 // Override via env var CUSTOMER_LIVE_CITIES (comma separated, or "*" for all).
-const DEFAULT_LIVE_CITIES = ["pune"];
+const DEFAULT_LIVE_CITIES = [];
 
 export const PILOT_ACCESS_CODE = "PILOT_ACCESS_ONLY";
 export const PILOT_ACCESS_TITLE = "We're launching soon!";
