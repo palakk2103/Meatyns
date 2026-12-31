@@ -3,18 +3,31 @@ import { buildMessage, toIndianNumber } from "../utils/smsHelpers.js";
 
 const SMS_INDIA_SUCCESS_CODE = "000";
 
+const DEFAULT_SMS_INDIA_BASE_URL = "https://cloud.smsindiahub.in";
+const SMS_INDIA_PUSH_PATH = "/vendorsms/pushsms.aspx";
+const MIN_SMS_TIMEOUT_MS = 15000;
+
+function resolveSmsIndiaUrl(rawUrl) {
+  const baseUrl = String(rawUrl || "").trim() || DEFAULT_SMS_INDIA_BASE_URL;
+  return new URL(SMS_INDIA_PUSH_PATH, baseUrl).toString();
+}
+
 function getSmsIndiaConfig() {
+  const parsedTimeout = parseInt(
+    process.env.SMS_INDIA_HUB_TIMEOUT_MS || String(MIN_SMS_TIMEOUT_MS),
+    10,
+  );
   return {
     apiKey: String(process.env.SMS_INDIA_HUB_API_KEY || "").trim(),
     senderId: String(process.env.SMS_INDIA_HUB_SENDER_ID || "").trim(),
     dltTemplateId: String(process.env.SMS_INDIA_HUB_DLT_TEMPLATE_ID || "").trim(),
     gatewayId: String(process.env.SMS_INDIA_HUB_GWID || "2").trim(),
     peId: String(process.env.SMS_INDIA_HUB_PE_ID || "").trim(),
-    url: String(
-      process.env.SMS_INDIA_HUB_URL ||
-        "http://cloud.smsindiahub.in/vendorsms/pushsms.aspx",
-    ).trim(),
-    timeoutMs: parseInt(process.env.SMS_INDIA_HUB_TIMEOUT_MS || "10000", 10),
+    url: resolveSmsIndiaUrl(process.env.SMS_INDIA_HUB_URL),
+    timeoutMs:
+      Number.isFinite(parsedTimeout) && parsedTimeout >= MIN_SMS_TIMEOUT_MS
+        ? parsedTimeout
+        : MIN_SMS_TIMEOUT_MS,
   };
 }
 
@@ -69,8 +82,9 @@ function parseSmsIndiaResponse(payload) {
   return { code: null, raw };
 }
 
-function providerSnippet(raw) {
-  return String(raw || "").replace(/\s+/g, " ").trim().slice(0, 180);
+function lastFourDigits(phone) {
+  const digits = String(phone || "").replace(/\D/g, "");
+  return digits.slice(-4) || "unknown";
 }
 
 function mapSmsIndiaError(code) {
@@ -104,40 +118,70 @@ export async function sendSmsIndiaHubOtp({ phone, otp, message }) {
     throw error;
   }
 
-  const response = await axios.get(config.url, {
-    params: {
-      APIKey: config.apiKey,
-      msisdn: toIndianNumber(phone),
-      sid: config.senderId,
-      msg: message || buildMessage(otp),
-      fl: "0",
-      gwid: config.gatewayId,
-      ...(config.dltTemplateId
-        ? {
-            DLT_TE_ID: config.dltTemplateId,
-            TE_ID: config.dltTemplateId,
-          }
-        : {}),
-      ...(config.peId
-        ? {
-            PE_ID: config.peId,
-            EntityId: config.peId,
-          }
-        : {}),
-    },
-    timeout: config.timeoutMs,
-  });
+  const msisdn = toIndianNumber(phone);
+  let response;
+  try {
+    response = await axios.get(config.url, {
+      params: {
+        APIKey: config.apiKey,
+        msisdn,
+        sid: config.senderId,
+        msg: message || buildMessage(otp),
+        fl: "0",
+        gwid: config.gatewayId,
+        ...(config.dltTemplateId
+          ? {
+              DLT_TE_ID: config.dltTemplateId,
+              TE_ID: config.dltTemplateId,
+            }
+          : {}),
+        ...(config.peId
+          ? {
+              PE_ID: config.peId,
+              EntityId: config.peId,
+            }
+          : {}),
+      },
+      timeout: config.timeoutMs,
+    });
+  } catch (err) {
+    const httpStatus = Number(err?.response?.status || 0);
+    const code = err?.code || (httpStatus ? `HTTP_${httpStatus}` : "REQUEST_FAILED");
+    const safeError = new Error(
+      `SMS request failed: status ${httpStatus || "none"}, code ${code}, phone ****${lastFourDigits(msisdn)}`,
+    );
+    safeError.statusCode = 502;
+    safeError.httpStatus = httpStatus || undefined;
+    safeError.providerCode = String(code);
+    throw safeError;
+  }
 
+  const httpStatus = Number(response?.status ?? 200);
   const body = response.data;
-  const inlineErrorCode = body && typeof body === "object" ? body.ErrorCode : null;
+  const parsedObject =
+    body && typeof body === "object"
+      ? body
+      : (() => {
+          try {
+            const parsed = JSON.parse(String(body || ""));
+            return parsed && typeof parsed === "object" ? parsed : null;
+          } catch {
+            return null;
+          }
+        })();
+  const inlineErrorCode = parsedObject ? parsedObject.ErrorCode : null;
   const { code: providerCode, raw } = parseSmsIndiaResponse(body);
-  const effectiveCode = inlineErrorCode || providerCode;
+  const effectiveCode =
+    inlineErrorCode !== undefined && inlineErrorCode !== null
+      ? String(inlineErrorCode).trim()
+      : providerCode;
 
-  if (effectiveCode !== SMS_INDIA_SUCCESS_CODE) {
+  if (httpStatus < 200 || httpStatus >= 300 || effectiveCode !== SMS_INDIA_SUCCESS_CODE) {
     const error = mapSmsIndiaError(effectiveCode);
-    if (!error.isKnownProviderCode && raw) {
-      error.message = `${error.message}: ${providerSnippet(raw)}`;
+    if (!error.isKnownProviderCode) {
+      error.message = `SMS not accepted: HTTP ${httpStatus}, code ${effectiveCode || "none"}`;
     }
+    error.httpStatus = httpStatus;
     error.providerRaw = raw;
     throw error;
   }
@@ -153,4 +197,5 @@ export const __testables = {
   getSmsIndiaConfig,
   mapSmsIndiaError,
   parseSmsIndiaResponse,
+  resolveSmsIndiaUrl,
 };
