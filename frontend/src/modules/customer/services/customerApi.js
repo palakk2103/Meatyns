@@ -19,7 +19,12 @@ const withCustomerLocation = (params = {}) => {
 
 export const customerApi = {
   loginWithPassword: (data) =>
-    axiosInstance.post("/customer/login-password", data, { withCredentials: true }),
+    axiosInstance
+      .post("/customer/login-password", data, { withCredentials: true })
+      .then((res) => {
+        clearAllCache(); // never reuse another account's or guest's cached responses
+        return res;
+      }),
   sendLoginOtp: (data) => axiosInstance.post("/customer/send-login-otp", data),
   sendSignupOtp: (data) =>
     axiosInstance.post("/customer/send-signup-otp", data),
@@ -67,11 +72,11 @@ export const customerApi = {
   // Sellers & Location
   getNearbySellers: (params) => getWithDedupe("/seller/nearby", params),
   // Is this location inside any outlet's delivery radius?
-  getLocationServiceability: (lat, lng, city) =>
+  getLocationServiceability: (lat, lng, city, options = {}) =>
     getWithDedupe(
       "/products/serviceability",
       city ? { lat, lng, city } : { lat, lng },
-      { ttl: 60000 },
+      { ttl: 60000, ...options },
     ),
 
   // Cart

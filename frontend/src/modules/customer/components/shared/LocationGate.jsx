@@ -2,15 +2,24 @@ import React, { useEffect, useState } from "react";
 import { MapPin, MapPinOff, LocateFixed, Search, Loader2, Rocket } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useLocation as useAppLocation } from "../../context/LocationContext";
+import { useAuth } from "@core/context/AuthContext";
+import { isTokenExpired } from "@core/utils/token";
+import {
+  hasCustomerSessionHint,
+  refreshCustomerAccessToken,
+  REFRESH_RESULT,
+} from "@core/auth/customerSession";
 import { customerApi } from "../../services/customerApi";
 import LocationDrawer from "./LocationDrawer";
 
 /**
  * Asks the backend whether any outlet's delivery radius covers (lat, lng),
  * and whether the city is currently live (or pilot-blocked as "launching soon").
+ * Auth-aware: refreshes an expired customer token before calling the optional-auth
+ * endpoint so pilot test numbers are never wrongly blocked with a stale/expired JWT.
  * Fails open on errors so a network hiccup never blanks the whole app.
  */
-const useLocationServiceable = (lat, lng, city, enabled) => {
+const useLocationServiceable = (lat, lng, city, enabled, authKey, token) => {
   const [state, setState] = useState({
     key: null,
     serviceable: null,
@@ -18,15 +27,32 @@ const useLocationServiceable = (lat, lng, city, enabled) => {
     pilotNotice: null,
   });
   const key = enabled
-    ? `${Number(lat).toFixed(4)}:${Number(lng).toFixed(4)}:${String(city || "").trim().toLowerCase()}`
+    ? `${Number(lat).toFixed(4)}:${Number(lng).toFixed(4)}:${String(city || "").trim().toLowerCase()}:${authKey}`
     : null;
 
   useEffect(() => {
     if (!key) return undefined;
     let cancelled = false;
-    customerApi
-      .getLocationServiceability(Number(lat), Number(lng), city || undefined)
-      .then((res) => {
+
+    const check = async () => {
+      let forceRefresh = authKey !== "guest";
+      // `/products/serviceability` uses optionalVerifyToken and returns 200 even
+      // for an expired JWT, so axios's 401 refresh interceptor never runs for it.
+      if ((token && isTokenExpired(token)) || (!token && hasCustomerSessionHint())) {
+        const refreshed = await refreshCustomerAccessToken();
+        if (cancelled) return;
+        if (refreshed.status === REFRESH_RESULT.OK) {
+          forceRefresh = true;
+        }
+      }
+
+      try {
+        const res = await customerApi.getLocationServiceability(
+          Number(lat),
+          Number(lng),
+          city || undefined,
+          forceRefresh ? { forceRefresh: true } : undefined,
+        );
         if (cancelled) return;
         const result = res?.data?.result || {};
         const value = result.serviceable;
@@ -36,12 +62,14 @@ const useLocationServiceable = (lat, lng, city, enabled) => {
           pilotBlocked: Boolean(result.pilotBlocked),
           pilotNotice: result.pilotNotice || null,
         });
-      })
-      .catch(() => {
+      } catch {
         if (!cancelled) {
           setState({ key, serviceable: null, pilotBlocked: false, pilotNotice: null });
         }
-      });
+      }
+    };
+
+    check();
     return () => {
       cancelled = true;
     };
@@ -75,12 +103,16 @@ const LocationGate = ({ children }) => {
   } = useAppLocation();
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
 
+  const { user, token } = useAuth();
+  const authKey = token ? String(user?.id || user?._id || "auth") : "guest";
   const locationReady = hasRealLocation && locationStatus === "ready";
   const { serviceable, pilotBlocked, pilotNotice } = useLocationServiceable(
     currentLocation?.latitude,
     currentLocation?.longitude,
     currentLocation?.city,
     locationReady,
+    authKey,
+    token,
   );
 
   if (locationReady && pilotBlocked) {
